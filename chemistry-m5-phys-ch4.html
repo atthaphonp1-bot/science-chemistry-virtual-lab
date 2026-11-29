@@ -265,7 +265,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -285,6 +284,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -1095,8 +1095,8 @@ function wire44(){
   hs.onchange=()=>{hm.value=HL[+hs.value][4];hl();};hm.oninput=hl;hk.oninput=hl;hl();
   const cp=$('#cp');function age(){const p=parseFloat(cp.value);const e=$('#cage');
     if(!(p>0&&p<=100)){e.textContent='กรอกร้อยละระหว่างมากกว่า 0 ถึง 100';return;}
-    const n=Math.log2(100/p),a=ageFromPercent(p,5730);e.textContent='ผ่านไป '+fmt(n,3)+' ครึ่งชีวิต ≈ '+Math.round(a).toLocaleString('en-US')+' ปี'+(p===25?' (ตรงกับตัวอย่างของคู่มือ หน้า 117: 11,460 ปี)':'');}
-  cp.oninput=age;age();
+    const n=Math.log2(100/p),a=ageFromPercent(p,5730);e.textContent='ผ่านไป '+fmt(n,3)+' ครึ่งชีวิต ≈ '+Math.round(a).toLocaleString('en-US')+' ปี'+(TM()&&p===25?' (ตรงกับตัวอย่างของคู่มือ หน้า 117: 11,460 ปี)':'');}
+  if(!TM())cp.value=60;cp.oninput=age;age();
   const state=()=>{let n=0;BEN.forEach(b=>{if(['n','u','w'].every(x=>dget('4.4',b[0]+'_'+x).trim().length>=3))n++;});
     const risk=dget('4.4','r1').trim().length>=5;const ok=n>=2&&risk;const r=$('#st44');r.className='res '+(ok?'ok':'');
     r.textContent=ok?'ประโยชน์ครบ '+n+' / 4 ด้าน และมีข้อมูลด้านโทษ ✓':'ประโยชน์ครบ '+n+' / 4 ด้าน (ต้องการอย่างน้อย 2) · ข้อมูลด้านโทษ: '+(risk?'มีแล้ว':'ยังไม่มี');

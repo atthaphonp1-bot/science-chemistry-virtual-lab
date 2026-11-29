@@ -277,7 +277,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -297,6 +296,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -677,7 +677,7 @@ const MODES={
 const EXV={two:[1000,1,70,3500,1,30],mass:[25,.092,250,1,35,40],ice:[100,1.2,32,30,80,1]};
 function buildCalc(m,vals){
   mode=m;['two','mass','ice'].forEach(k=>$('m_'+k).setAttribute('aria-pressed',k===m));
-  $('calcF').innerHTML=MODES[m].f.map((f,i)=>`<div><label for="cf_${f[0]}">${f[1]}</label><input id="cf_${f[0]}" type="number" step="any" value="${(vals||EXV[m])[i]}"></div>`).join('');
+  $('calcF').innerHTML=MODES[m].f.map((f,i)=>`<div><label for="cf_${f[0]}">${f[1]}</label><input id="cf_${f[0]}" type="number" step="any" value="${((vals||(TM()?EXV[m]:[]))[i])??''}"></div>`).join('');
   $('calcOut').textContent='เลือกโจทย์ กรอกค่า แล้วกด “คำนวณ”';
 }
 const n2=v=>Math.round(v*100)/100;

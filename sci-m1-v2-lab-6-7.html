@@ -277,7 +277,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -297,6 +296,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -603,6 +603,7 @@ $('trBtn').addEventListener('click',()=>{
   $('predBox').style.display='block';
 });
 $('predBtn').addEventListener('click',()=>{
+  if(S.sub){$('predFb').className='fb err';$('predFb').textContent='ส่งคำพยากรณ์แล้ว ถ้าต้องการพยากรณ์ใหม่ให้กด “เริ่มใหม่” ก่อน';return;}
   const p={min:parseFloat($('p_min').value),max:parseFloat($('p_max').value),rain:parseFloat($('p_rain').value)};
   if(Object.values(p).some(v=>!Number.isFinite(v))||p.rain<0){$('predFb').className='fb err';$('predFb').textContent='กรอกตัวเลขให้ครบ (ปริมาณฝนต้องไม่ติดลบ)';return;}
   if(p.min>p.max){$('predFb').className='fb err';$('predFb').textContent='อุณหภูมิต่ำสุดต้องไม่มากกว่าอุณหภูมิสูงสุด';return;}

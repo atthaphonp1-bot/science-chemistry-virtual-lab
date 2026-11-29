@@ -277,7 +277,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -297,6 +296,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -452,7 +452,7 @@ a{text-underline-offset:.18em}
 <textarea id="q2t"></textarea>
 <label for="q3t"><strong>3. แนวทางการเฝ้าระวังและป้องกันอันตรายที่กลุ่มนักเรียนสร้างขึ้นมีข้อดีข้อเสียอย่างไรบ้าง</strong></label>
 <textarea id="q3t"></textarea>
-<div class="btns" style="margin-top:10px"><button class="btn" id="qBtn" type="button">บันทึกและดูแนวคำตอบ</button></div>
+<div class="btns" style="margin-top:10px"><button class="btn" id="qBtn" type="button">บันทึกคำตอบ</button></div>
 <p class="fb" id="qFb" aria-live="polite"></p>
 <div class="note" id="qAns" style="display:none"><strong>แนวคำตอบ (เขียนโดยผู้สร้างแบบจำลองตามเนื้อหาหนังสือ ไม่ใช่เฉลยของหนังสือ):</strong>
 <br>1) องค์ประกอบลมฟ้าอากาศ ได้แก่ อุณหภูมิอากาศ ความกดอากาศ ความชื้น เมฆ ฝน อัตราเร็วและทิศทางลม (สรุปท้ายบทหน้า 158) เลือกใช้ตัวที่สัมพันธ์กับอันตรายของพื้นที่ เช่น ปริมาณฝนสำหรับน้ำท่วมและดินถล่ม เมฆก่อตัวสูงสำหรับพายุฝนฟ้าคะนองและฟ้าผ่า อุณหภูมิสำหรับอากาศร้อนหรือหนาวจัด

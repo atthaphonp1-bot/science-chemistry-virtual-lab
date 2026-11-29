@@ -265,7 +265,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -285,6 +284,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -675,9 +675,10 @@ function act113(){
   ${quizHTML('11.3')}`;
 }
 function wire113(){
+  const TM=()=>!!(window.TeacherMode&&TeacherMode.on());
   function draw(){
     const red=$('#red113').value,bridge=$('#sb113').checked;
-    const E=bridge?eCell(HALF.Cu.E,HALF.Zn.E):0;
+    const E=bridge?(TM()?eCell(HALF.Cu.E,HALF.Zn.E):1.04):0; /* นักเรียนเห็นค่าที่วัดได้ในหนังสือ 1.04 V ไม่ใช่ค่ามาตรฐานที่เป็นเฉลย */
     const reading=bridge?(red==='Cu'?E:-E):0;
     // อิเล็กตรอนเคลื่อนที่ Zn → Cu ในลวดเสมอ (เมื่อวงจรครบ) ; ทิศของลูกศรคงที่ ไม่ขึ้นกับการสลับสายมิเตอร์
     let s='';
@@ -702,7 +703,7 @@ function wire113(){
     $('#g113').innerHTML=s;
     $('#rd113').textContent=(reading>=0?'':'−')+Math.abs(reading).toFixed(2)+' V';
     $('#dir113').textContent=bridge?(red==='Cu'?'(ต่อ Cu กับขั้วบวก: ค่าเป็นบวก)':'(ต่อ Zn กับขั้วบวก: ค่าเป็นลบ เพราะสลับขั้ว)'):'(วงจรไม่ครบ ไม่มีกระแสไหล)';
-    $('#note113').innerHTML=bridge?'Zn (แอโนด): Zn → Zn²⁺ + 2e⁻ · Cu (แคโทด): Cu²⁺ + 2e⁻ → Cu · E°<sub>cell</sub> = 0.34 − (−0.76) = <b>+1.10 V</b> ศักย์ไฟฟ้าขั้ว Cu สูงกว่า Zn อยู่ 1.10 V<br><span class="small">รูป 11.3 ในหนังสืออ่านได้ 1.04 V (ภาวะจริงต่างจากมาตรฐานเล็กน้อย) แบบจำลองนี้แสดงค่ามาตรฐาน 1.10 V</span>':'ไม่มีสะพานเกลือ ประจุสะสมที่ครึ่งเซลล์ทั้งสอง ปฏิกิริยาดำเนินต่อไม่ได้ โวลต์มิเตอร์จึงไม่แสดงค่าที่คงที่ (แบบจำลองแสดง 0.00 V)';
+    $('#note113').innerHTML=bridge&&!TM()?'Zn (แอโนด): Zn → Zn²⁺ + 2e⁻ · Cu (แคโทด): Cu²⁺ + 2e⁻ → Cu · ค่าที่อ่านได้ 1.04 V คือค่าที่วัดได้ในรูป 11.3 ของหนังสือ ลองคำนวณ E°<sub>cell</sub> = E°<sub>แคโทด</sub> − E°<sub>แอโนด</sub> จากตาราง 11.3 เอง แล้วเทียบกับค่าที่วัดได้':bridge?'Zn (แอโนด): Zn → Zn²⁺ + 2e⁻ · Cu (แคโทด): Cu²⁺ + 2e⁻ → Cu · E°<sub>cell</sub> = 0.34 − (−0.76) = <b>+1.10 V</b> ศักย์ไฟฟ้าขั้ว Cu สูงกว่า Zn อยู่ 1.10 V<br><span class="small">รูป 11.3 ในหนังสืออ่านได้ 1.04 V (ภาวะจริงต่างจากมาตรฐานเล็กน้อย) แบบจำลองนี้แสดงค่ามาตรฐาน 1.10 V</span>':'ไม่มีสะพานเกลือ ประจุสะสมที่ครึ่งเซลล์ทั้งสอง ปฏิกิริยาดำเนินต่อไม่ได้ โวลต์มิเตอร์จึงไม่แสดงค่าที่คงที่ (แบบจำลองแสดง 0.00 V)';
   }
   $('#red113').onchange=draw;$('#sb113').onchange=draw;
   const explore=()=>{const a=$('#h1').value,b=$('#h2').value,o=$('#out113');
@@ -712,6 +713,7 @@ function wire113(){
     const left=A==='H2'?'Pt(s)|H₂(g)|H⁺(aq)':`${A}(s)|${HALF[A].ion}(aq)`,right=C==='H2'?'H⁺(aq)|H₂(g)|Pt(s)':`${HALF[C].ion}(aq)|${C}(s)`;
     const half=(k,ox)=>k==='H2'?(ox?'H₂ → 2H⁺ + 2e⁻':'2H⁺ + 2e⁻ → H₂'):(ox?`${k} → ${HALF[k].ion} + ${HALF[k].n}e⁻`:`${HALF[k].ion} + ${HALF[k].n}e⁻ → ${k}`);
     o.innerHTML=`แอโนด (ออกซิเดชัน): <span class="eq">${half(A,true)}</span> (E° = ${sgn(HALF[A].E)} V)<br>แคโทด (รีดักชัน): <span class="eq">${half(C,false)}</span> (E° = ${sgn(HALF[C].E)} V)<br>E°<sub>cell</sub> = ${HALF[C].E.toFixed(2)} − (${HALF[A].E.toFixed(2)}) = <b>${sgn(c.E)} V</b><br>แผนภาพเซลล์: <span class="eq">${left} || ${right}</span><br><span class="small">E° เป็นบวก แสดงว่าเป็นเซลล์กัลวานิกที่ให้ไฟฟ้า อิเล็กตรอนเคลื่อนที่จาก ${NAME[A]} ไป ${NAME[C]}</span>`;};
+  if(!TM()){$('#h1').value='Mg';$('#h2').value='Fe';}
   $('#h1').onchange=explore;$('#h2').onchange=explore;explore();
   draw();wireQuiz('11.3');
 }
@@ -994,7 +996,7 @@ const READ={
 <ul><li>วัดค่าได้ด้วยโวลต์มิเตอร์ เรียกว่า <b>ศักย์ไฟฟ้าของเซลล์</b> (E<sub>cell</sub>) หรืออีเอ็มเอฟ มีหน่วยโวลต์ (V) และขึ้นกับชนิดสาร ความเข้มข้น และอุณหภูมิ</li>
 <li>ที่ภาวะมาตรฐาน (1 mol/L, 25 °C, 1 atm) เรียกว่า <b>E°<sub>cell</sub></b> ค่า E° ของครึ่งเซลล์ <b>เปรียบเทียบกับครึ่งเซลล์ไฮโดรเจนมาตรฐาน (SHE)</b> ซึ่งกำหนดให้เป็น 0.00 V</li>
 <li>ตาราง E° เขียนเป็นครึ่งปฏิกิริยา <b>รีดักชัน</b> ยิ่งค่า E° มาก ยิ่งเป็นตัวออกซิไดส์ที่แรง (รับอิเล็กตรอนง่าย)</li></ul>
-<div class="box"><b>E°<sub>cell</sub> = E°<sub>แคโทด</sub> − E°<sub>แอโนด</sub></b><br>Zn–Cu: Cu²⁺/Cu E° = +0.34 V · Zn²⁺/Zn E° = −0.76 V → E°<sub>cell</sub> = 0.34 − (−0.76) = <b>+1.10 V</b><br>E°<sub>cell</sub> เป็นบวก = ปฏิกิริยาเกิดขึ้นเองได้ · เป็นลบ = ไม่เกิดเอง ต้องป้อนไฟฟ้า</div>
+<div class="box"><b>E°<sub>cell</sub> = E°<sub>แคโทด</sub> − E°<sub>แอโนด</sub></b><br>Zn–Cu: Cu²⁺/Cu E° = +0.34 V · Zn²⁺/Zn E° = −0.76 V → <span class="tm-only">E°<sub>cell</sub> = 0.34 − (−0.76) = <b>+1.10 V</b></span><span class="tm-hide">ลองคำนวณ E°<sub>cell</sub> เอง</span><br>E°<sub>cell</sub> เป็นบวก = ปฏิกิริยาเกิดขึ้นเองได้ · เป็นลบ = ไม่เกิดเอง ต้องป้อนไฟฟ้า</div>
 <p class="small">ข้อควรระวัง: ไม่ต้องคูณ E° ด้วยสัมประสิทธิ์เมื่อดุลสมการ เพราะ E° เป็นสมบัติเข้มข้น ไม่ขึ้นกับปริมาณสาร</p>`,
  q:['เซลล์ Mg | Mg²⁺ ‖ Ag⁺ | Ag มี E°<sub>cell</sub> เท่าไร (E° Mg²⁺/Mg = −2.37, Ag⁺/Ag = +0.80 V)','E°<sub>cell</sub> = 0.80 − (−2.37) = +3.17 V Mg เป็นแอโนด (ออกซิเดชัน) Ag เป็นแคโทด']}
 ]},

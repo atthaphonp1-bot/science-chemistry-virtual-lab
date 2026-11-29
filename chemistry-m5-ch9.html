@@ -265,7 +265,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -285,6 +284,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -811,8 +811,8 @@ function act94(){
    <div class="tw"><table><thead><tr><th>หลอดที่</th><th>สารที่เติม</th><th>หลังเติมสาร</th><th>วางไว้ 1 นาที</th></tr></thead><tbody id="tb94"></tbody></table></div>
   </div>
   <div class="lab"><h3>เครื่องคำนวณ: รบกวนสมดุล Fe³⁺ + SCN⁻ ⇌ [FeSCN]²⁺ (25 °C)</h3>
-   <p class="small">จากตัวอย่าง 11 ในหนังสือ: สมดุลเดิม [Fe³⁺] = 0.200, [SCN⁻] = 0.200, [[FeSCN]²⁺] = 5.68 mol/L จึงได้ K = 5.68/(0.200 × 0.200) = 142 ลองเปลี่ยนความเข้มข้นของสารหนึ่งชนิด (ค่าเริ่มต้นคือกรณีในหนังสือ: ลด Fe³⁺ เหลือ 0.100)</p>
-   <div class="rowflex"><label>สารที่เปลี่ยน<select id="sp94"><option value="0">Fe³⁺</option><option value="1">SCN⁻</option><option value="2">[FeSCN]²⁺</option></select></label><label>ความเข้มข้นใหม่ทันทีหลังรบกวน (mol/L)<input type="number" id="nv94" step="any" min="0" value="0.100"></label><button class="btn sm" type="button" id="c94">คำนวณสมดุลใหม่</button></div>
+   <p class="small">จากตัวอย่าง 11 ในหนังสือ: สมดุลเดิม [Fe³⁺] = 0.200, [SCN⁻] = 0.200, [[FeSCN]²⁺] = 5.68 mol/L จึงได้ K = 5.68/(0.200 × 0.200) = 142 ลองเปลี่ยนความเข้มข้นของสารหนึ่งชนิด <span class="tm-only">(ค่าเริ่มต้นคือกรณีในหนังสือ: ลด Fe³⁺ เหลือ 0.100)</span></p>
+   <div class="rowflex"><label>สารที่เปลี่ยน<select id="sp94"><option value="0">Fe³⁺</option><option value="1">SCN⁻</option><option value="2">[FeSCN]²⁺</option></select></label><label>ความเข้มข้นใหม่ทันทีหลังรบกวน (mol/L)<input type="number" id="nv94" step="any" min="0" value="${TM()?0.100:0.150}"></label><button class="btn sm" type="button" id="c94">คำนวณสมดุลใหม่</button></div>
    <div class="fig" id="f94"></div><div class="res" id="x94" aria-live="polite"></div>
   </div>
   <div class="box"><h3>คำถามท้ายการทดลอง</h3>${written('w94_1','การเติมน้ำกลั่น HCl และ NaOH ทำให้ความเข้มข้นของ A และ AH⁺ เปลี่ยนอย่างไร พิจารณาจากสีที่สังเกตได้')}${written('w94_2','เมื่อเพิ่มหรือลดความเข้มข้นของสารตั้งต้น ระบบเปลี่ยนไปทางใด และสีของสารละลายเมื่อวางไว้ 1 นาทีบอกอะไร')}</div>
@@ -853,7 +853,7 @@ function wire94(){
     const q=d[2]/(d[0]*d[1]);
     $('#f94').innerHTML=bars({aria:'ความเข้มข้นของ Fe³⁺ SCN⁻ และ FeSCN²⁺ ก่อนรบกวน หลังรบกวน และสมดุลใหม่',names:NMS,ymax:Math.max(1,Math.max.apply(null,eq0.concat(d,r.c)))*1.05,groups:[{n:'สมดุลเดิม',c:'#9fb4d6',v:eq0},{n:'หลังรบกวนทันที',c:'#e0a23a',v:d},{n:'สมดุลใหม่',c:'#1f5fbf',v:r.c}]});
     const dir=Math.abs(q-K)<=2e-3*K?'ไม่เลื่อน (Q ≈ K)':(q<K?'ไปข้างหน้า (สร้าง [FeSCN]²⁺)':'ย้อนกลับ (สร้าง Fe³⁺ และ SCN⁻)');
-    m.className='res ok';m.innerHTML='Q = '+sig(q,3)+' เทียบกับ K = 142 → ระบบเลื่อน'+dir+' · สมดุลใหม่: '+NMS.map((s,j)=>'['+s+'] = <b>'+sig(r.c[j],3)+'</b>').join(' · ')+' mol/L'+(i===0&&Math.abs(v-0.1)<1e-9?' (ตรงกับหนังสือ: 0.155, 0.255, 5.62)':'');
+    m.className='res ok';m.innerHTML='Q = '+sig(q,3)+' เทียบกับ K = 142 → ระบบเลื่อน'+dir+' · สมดุลใหม่: '+NMS.map((s,j)=>'['+s+'] = <b>'+sig(r.c[j],3)+'</b>').join(' · ')+' mol/L'+(TM()&&i===0&&Math.abs(v-0.1)<1e-9?' (ตรงกับหนังสือ: 0.155, 0.255, 5.62)':'');
   }
   $('#c94').onclick=calc;calc();draw();wireQuiz('9.4');
 }
@@ -1126,7 +1126,7 @@ const READ={
 <p>สมดุลถูกรบกวนได้ด้วยปัจจัยบางอย่าง ได้แก่ ความเข้มข้นของสาร ความดัน และอุณหภูมิ เมื่อถูกรบกวน ระบบจะปรับตัวไปในทิศทางที่ลดผลของการรบกวนแล้วเข้าสู่สมดุลใหม่ นี่คือ<b>หลักของเลอชาเตอลิเอ</b></p>
 <ul><li>เพิ่มความเข้มข้นของสารตั้งต้น (หรือลดผลิตภัณฑ์) เกิดปฏิกิริยาไปข้างหน้ามากขึ้น</li><li>ลดความเข้มข้นของสารตั้งต้น (หรือเพิ่มผลิตภัณฑ์) เกิดปฏิกิริยาย้อนกลับมากขึ้น</li><li>การเปลี่ยนความเข้มข้นไม่เปลี่ยนค่า K ที่อุณหภูมิเดิม</li></ul>
 <p>ในน้ำดอกอัญชัน แอนโทไซยานินในรูป A (น้ำเงิน) อยู่ในสมดุลกับ AH⁺ (แดง) การเติมกรดเพิ่ม H₃O⁺ ทำให้ AH⁺ เพิ่มขึ้นจึงเห็นม่วงแดง ส่วนการเติมเบสทำให้ H₃O⁺ ลดลง A เพิ่มขึ้นจึงเห็นสีน้ำเงิน</p>
-<div class="box"><h3>ตัวอย่างในหนังสือ: Fe³⁺ + SCN⁻ ⇌ [FeSCN]²⁺</h3>ที่ 25 °C สมดุลเดิม [Fe³⁺] = [SCN⁻] = 0.200 และ [[FeSCN]²⁺] = 5.68 mol/L ได้ K = 142 ลด [Fe³⁺] เป็น 0.100 ระบบเลื่อนย้อนกลับ ที่สมดุลใหม่ [Fe³⁺] = 0.155, [SCN⁻] = 0.255 และ [[FeSCN]²⁺] = 5.62 mol/L ค่าใหม่ของสารที่ถูกรบกวนจะอยู่ระหว่างค่าหลังรบกวนกับค่าสมดุลเดิมเสมอ</div>`,
+<div class="box"><h3>ตัวอย่างในหนังสือ: Fe³⁺ + SCN⁻ ⇌ [FeSCN]²⁺</h3>ที่ 25 °C สมดุลเดิม [Fe³⁺] = [SCN⁻] = 0.200 และ [[FeSCN]²⁺] = 5.68 mol/L ได้ K = 142 ลด [Fe³⁺] เป็น 0.100 ระบบเลื่อนย้อนกลับ <span class="tm-only">ที่สมดุลใหม่ [Fe³⁺] = 0.155, [SCN⁻] = 0.255 และ [[FeSCN]²⁺] = 5.62 mol/L </span>ค่าใหม่ของสารที่ถูกรบกวนจะอยู่ระหว่างค่าหลังรบกวนกับค่าสมดุลเดิมเสมอ</div>`,
  q:['ถ้าเพิ่ม [FeSCN]²⁺ ระบบเลื่อนไปทางใด และ [Fe³⁺] เปลี่ยนอย่างไร','เลื่อนย้อนกลับเพื่อลด [FeSCN]²⁺ ทำให้ [Fe³⁺] และ [SCN⁻] เพิ่มขึ้น']}
 ]},
 '9.5':{lead:'อ่านเรื่องผลของความดันและอุณหภูมิ ก่อนทดลองกับแก๊ส NO₂ และ N₂O₄',secs:[
