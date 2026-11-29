@@ -162,6 +162,134 @@
 
 </script>
 <!-- ls:end -->
+<!-- tm:start -->
+<script>
+/* โหมดครู: ซ่อนเฉลยจากนักเรียน ปลดล็อกด้วยรหัสของครู
+ * ฝังในทุกหน้าโดย tools/inject_site_meta.py (อย่าแก้ในหน้าโดยตรง ให้แก้ที่ไฟล์นี้แล้วรันตัวฝังใหม่)
+ *
+ * ข้อจำกัดที่ต้องรู้: เว็บนี้เป็นไฟล์สถิตบน GitHub Pages รหัสผ่านจึงตรวจในเบราว์เซอร์เท่านั้น
+ * ช่วยกันนักเรียนกดตรวจแล้วเห็นเฉลยโดยไม่ตั้งใจ แต่ไม่ใช่ความลับจริง เพราะเฉลยยังอยู่ในโค้ดของหน้า
+ * (ดู "ดูต้นฉบับหน้าเว็บ" ได้) การซ่อนเฉลยจริงต้องย้ายการตรวจไปไว้ฝั่งเซิร์ฟเวอร์ (เช่น Apps Script)
+ *
+ * วิธีใช้ในโค้ดของหน้า:
+ *   TeacherMode.on()                       -> true เมื่อปลดล็อกแล้ว
+ *   window.addEventListener('teachermode', e => { e.detail.on })   เมื่อสถานะเปลี่ยน
+ *   CSS: .tm-only แสดงเฉพาะครู,  .tm-hide ซ่อนเมื่อเป็นครู
+ */
+(function () {
+  'use strict';
+  var H = '99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e';                 /* SHA-256 ของ "tm1|" + รหัสผ่าน */
+  var K = 'tm_unlock_v1';
+  var state = { on: false };
+  try { state.on = sessionStorage.getItem(K) === H; } catch (_) {}
+
+  /* SHA-256 สำรอง สำหรับบริบทที่ไม่มี crypto.subtle (เช่นเปิดไฟล์ตรง ๆ) */
+  function sha256js(msg) {
+    var utf = unescape(encodeURIComponent(msg)), l = utf.length, w = [], i, j;
+    var k = [], p = [], isP = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (i = 2; k.length < 64; i++) if (isP(i)) { k.push((Math.pow(i, 1 / 3) * 4294967296) | 0); p.push((Math.pow(i, 1 / 2) * 4294967296) | 0); }
+    var h = p.slice(0, 8);
+    utf += '\x80'; while (utf.length % 64 - 56) utf += '\x00';
+    for (i = 0; i < utf.length; i++) { j = utf.charCodeAt(i); w[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    w[w.length] = (l * 8 / 4294967296) | 0; w[w.length] = (l * 8) | 0;
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    for (j = 0; j < w.length;) {
+      var x = w.slice(j, j += 16), o = h.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var x15 = x[i - 15], x2 = x[i - 2];
+        if (i >= 16) x[i] = (x[i - 16] + (rr(x15, 7) ^ rr(x15, 18) ^ (x15 >>> 3)) + x[i - 7] + (rr(x2, 17) ^ rr(x2, 19) ^ (x2 >>> 10))) | 0;
+        var a = o[0], e = o[4];
+        var t1 = (o[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & o[5]) ^ (~e & o[6])) + k[i] + x[i]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & o[1]) ^ (a & o[2]) ^ (o[1] & o[2]))) | 0;
+        o = [(t1 + t2) | 0, a, o[1], o[2], (o[3] + t1) | 0, e, o[5], o[6]];
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
+  }
+  function sha256(s) {
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(sha256js(s));
+  }
+
+  function apply() {
+    document.documentElement.classList.toggle('tm-on', state.on);
+    try { window.dispatchEvent(new CustomEvent('teachermode', { detail: { on: state.on } })); } catch (_) {}
+    paintBtn();
+  }
+
+  window.TeacherMode = {
+    on: function () { return state.on; },
+    unlock: function (pw) {
+      return sha256('tm1|' + String(pw || '')).then(function (hx) {
+        if (hx !== H) return false;
+        state.on = true; try { sessionStorage.setItem(K, H); } catch (_) {}
+        apply(); return true;
+      });
+    },
+    /* ล็อกแล้วโหลดหน้าใหม่ เพื่อล้างเฉลยที่ยังค้างบนจอ (ครูฉายจอแล้วล็อกกลับ นักเรียนต้องไม่เห็น) */
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); try { location.reload(); } catch (_) {} }
+  };
+
+  /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
+  var btn, dlg;
+  function css() {
+    var st = document.createElement('style');
+    st.textContent =
+      'html:not(.tm-on) .tm-only{display:none!important}html.tm-on .tm-hide{display:none!important}' +
+      '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
+      'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
+      '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
+      '.tm-dlg.open{display:flex}.tm-card{width:min(92vw,340px);background:#fff;color:#1d2433;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);font:16px/1.5 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif}' +
+      '.tm-card h2{margin:0 0 6px;font-size:1.1rem}.tm-card p{margin:0 0 12px;color:#4a5570;font-size:.9rem}' +
+      '.tm-card input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #b7c0d6;border-radius:12px;font:inherit}' +
+      '.tm-row{display:flex;gap:8px;margin-top:12px}.tm-row button{flex:1;min-height:44px;border-radius:999px;border:1px solid #b7c0d6;background:#fff;font:600 15px inherit;cursor:pointer;color:#1d2433}' +
+      '.tm-row button.go{background:#1769e0;border-color:#1769e0;color:#fff}.tm-msg{min-height:1.4em;margin-top:8px;color:#b63f43;font-size:.9rem}';
+    document.head.appendChild(st);
+  }
+  function paintBtn() {
+    if (!btn) return;
+    btn.textContent = state.on ? '🔓 โหมดครู (กดเพื่อออก)' : '🔒 ครู';
+    btn.setAttribute('aria-label', state.on ? 'ออกจากโหมดครู' : 'เข้าโหมดครู ใส่รหัสผ่าน');
+  }
+  function openDlg() {
+    if (state.on) { window.TeacherMode.lock(); return; }
+    dlg.classList.add('open'); var i = dlg.querySelector('input'); i.value = ''; dlg.querySelector('.tm-msg').textContent = ''; setTimeout(function () { i.focus(); }, 30);
+  }
+  function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
+  function build() {
+    css();
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
+    dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
+    dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
+      '<input type="password" autocomplete="off" aria-label="รหัสผ่านครู"><div class="tm-msg" aria-live="polite"></div>' +
+      '<div class="tm-row"><button type="button" class="cancel">ยกเลิก</button><button type="button" class="go">ตกลง</button></div></div>';
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var inp = dlg.querySelector('input'), msg = dlg.querySelector('.tm-msg');
+    function submit() {
+      window.TeacherMode.unlock(inp.value).then(function (ok) {
+        if (ok) closeDlg(); else { msg.textContent = 'รหัสผ่านไม่ถูกต้อง'; inp.select(); }
+      });
+    }
+    dlg.querySelector('.go').addEventListener('click', submit);
+    dlg.querySelector('.cancel').addEventListener('click', closeDlg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
+    apply();
+  }
+  if (state.on) document.documentElement.classList.add('tm-on');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+<!-- tm:end -->
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d6b82;--line:#d5e8e5;--soft:#f0f8f7;--acc:#0f766e;--acc2:#e0f2f1;--ok:#157a55;--bad:#b63f43;--acc3:#5eb6ad;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Thonburi","Sarabun",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -410,6 +538,9 @@ function cubeArea(n){if(!Number.isInteger(n)||n<1)throw new Error('bad');return 
 
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 function ls(name,got,max){try{window.LabScore&&window.LabScore.set(name,got,max);}catch(_){}}
+/* โหมดครู: นักเรียนไม่เห็นเฉลย/คำอธิบายเฉลย เห็นแค่จำนวนที่ถูกและข้อที่ตอบแล้วยังไม่ถูก */
+const TM=()=>!!(window.TeacherMode&&TeacherMode.on());
+const wrongT=(a,l)=>a.length?' · '+(l||'ข้อ')+'ที่ยังไม่ถูก: '+a.join(', '):'';
 const REDUCE=(()=>{try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(_){return false;}})();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=(x,d)=>{const v=Number(x);return Number.isFinite(v)?String(+v.toFixed(d==null?2:d)):'–';};
@@ -452,15 +583,17 @@ function quizHTML(act,title){
 function wireQuiz(act,gate){
   const root=$('#quiz-'+qid(act));if(!root)return;const qs=QUIZ[act];
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     $$('.q',root).forEach((el,i)=>{
       const sel=el.querySelector('input:checked'),why=$('.why',el);
-      if(sel){answered++;if(+sel.value===qs[i].a)got++;}
-      why.classList.remove('hide');why.innerHTML=(sel&&+sel.value===qs[i].a?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;
+      const ok=!!sel&&+sel.value===qs[i].a;
+      if(sel){answered++;if(ok)got++;else wrong.push((qs[i].n||String(i+1)).replace(/^ข้อ\s*/,'').replace(/\.$/,''));}
+      if(TM()){why.classList.remove('hide');why.innerHTML=(ok?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;}
+      else{why.classList.add('hide');why.innerHTML='';}
     });
-    const r=$('.res',root);
-    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)';}
-    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน';}
+    const r=$('.res',root),wr=wrongT(wrong);
+    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)'+wr;}
+    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน'+wr;}
     ls(QNAME[act],got,qs.length);
     if(answered===qs.length&&gate){st.q[act]=true;save();tryDone(act);}
   };
@@ -473,12 +606,13 @@ function numHTML(id,title,items){
 function wireNum(id,items){
   const root=$('#num-'+id);if(!root)return;
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     items.forEach((it,i)=>{const el=$('#n_'+id+'_'+i,root),why=$('.why',el.parentNode);const raw=el.value.trim(),v=parseFloat(raw);
-      if(raw!==''&&Number.isFinite(v)){answered++;if(Math.abs(v-it.a)<=(it.tol||0.001))got++;}
-      why.classList.remove('hide');why.textContent=(raw!==''&&Math.abs(v-it.a)<=(it.tol||0.001)?'ถูกต้อง · ':'เฉลย: '+it.a+' '+(it.u||'')+' · ')+it.w;});
+      if(raw!==''&&Number.isFinite(v)){answered++;if(Math.abs(v-it.a)<=(it.tol||0.001))got++;else wrong.push(i+1);}
+      if(TM()){why.classList.remove('hide');why.textContent=(raw!==''&&Math.abs(v-it.a)<=(it.tol||0.001)?'ถูกต้อง · ':'เฉลย: '+it.a+' '+(it.u||'')+' · ')+it.w;}
+      else{why.classList.add('hide');why.textContent='';}});
     const r=$('.res',root);r.className='res '+(answered<items.length?'bad':'ok');
-    r.textContent=(answered<items.length?'ยังกรอกไม่ครบ ('+answered+'/'+items.length+') ':'')+'ได้ '+got+' / '+items.length+' คะแนน';
+    r.textContent=(answered<items.length?'ยังกรอกไม่ครบ ('+answered+'/'+items.length+') ':'')+'ได้ '+got+' / '+items.length+' คะแนน'+wrongT(wrong);
     ls(QNAME[id],got,items.length);
   };
   $('[data-act=retry]',root).onclick=()=>{$$('input',root).forEach(i=>i.value='');$$('.why',root).forEach(w=>w.classList.add('hide'));$('.res',root).textContent='';};
@@ -628,7 +762,7 @@ const READ={
 <p>ในปฏิกิริยาหนึ่ง สารตั้งต้นลดลงเมื่อผลิตภัณฑ์เพิ่มขึ้น ถ้าสารตั้งต้นหมดเร็ว ผลิตภัณฑ์ก็เพิ่มเร็ว จึงบอกความเร็วของปฏิกิริยาได้จาก<b>การเปลี่ยนแปลงปริมาณสารต่อเวลา</b> เรียกว่า <b>อัตราการเกิดปฏิกิริยา</b></p>
 <p><b>ตัวเร่งปฏิกิริยา</b>คือสารที่ทำให้ปฏิกิริยาเกิดเร็วขึ้น โดยผลิตภัณฑ์ยังเป็นสารเดิม และเมื่อจบปฏิกิริยาจะได้ตัวเร่งกลับคืนในปริมาณเท่าเดิม จึงใช้เพียงเล็กน้อยก็พอ ตัวอย่างจากหนังสือ: เอนไซม์ย่อยอาหาร คลอโรฟิลล์ในการสังเคราะห์ด้วยแสง แพลทินัมในอุตสาหกรรมน้ำมัน</p>
 <p>กิจกรรม 4.1 ใช้การสลายตัวของไฮโดรเจนเปอร์ออกไซด์: <span class="eq">2H<sub>2</sub>O<sub>2</sub>(aq) → 2H<sub>2</sub>O(l) + O<sub>2</sub>(g)</span> น้ำยาล้างจานช่วยจับแก๊ส O<sub>2</sub> ไว้เป็นฟองเพื่อให้เห็นและเปรียบเทียบปริมาณได้ (คำอธิบายของผู้จัดทำหน้า คู่มือส่วนที่อ่านได้ไม่ได้เฉลยหน้าที่ข้อนี้)</p>
-<details class="rd-q"><summary>ความรู้เพิ่มเติมสำหรับครู (หน้า 104): I⁻ ถูกใช้แล้วคืนกลับอย่างไร</summary><p>คู่มือแสดงสองขั้น: H<sub>2</sub>O<sub>2</sub> + I⁻ → H<sub>2</sub>O + OI⁻ แล้ว OI⁻ + H<sub>2</sub>O<sub>2</sub> → O<sub>2</sub> + I⁻ + H<sub>2</sub>O จะเห็นว่า I⁻ ถูกใช้ในขั้นแรกและเกิดกลับคืนในขั้นสอง รวมสองขั้นได้ 2H<sub>2</sub>O<sub>2</sub> → 2H<sub>2</sub>O + O<sub>2</sub> (นับอะตอมได้สมดุล) ตัวเร่งจึงไม่ปรากฏในสมการรวม</p></details>
+<details class="rd-q tm-only"><summary>ความรู้เพิ่มเติมสำหรับครู (หน้า 104): I⁻ ถูกใช้แล้วคืนกลับอย่างไร</summary><p>คู่มือแสดงสองขั้น: H<sub>2</sub>O<sub>2</sub> + I⁻ → H<sub>2</sub>O + OI⁻ แล้ว OI⁻ + H<sub>2</sub>O<sub>2</sub> → O<sub>2</sub> + I⁻ + H<sub>2</sub>O จะเห็นว่า I⁻ ถูกใช้ในขั้นแรกและเกิดกลับคืนในขั้นสอง รวมสองขั้นได้ 2H<sub>2</sub>O<sub>2</sub> → 2H<sub>2</sub>O + O<sub>2</sub> (นับอะตอมได้สมดุล) ตัวเร่งจึงไม่ปรากฏในสมการรวม</p></details>
 <div class="warn"><b>ข้อควรระวังตามคู่มือ (หน้า 104):</b> H<sub>2</sub>O<sub>2</sub> มีฤทธิ์กัดกร่อน ต้องระวังเวลาเท และให้สังเกตลักษณะก่อนเติมน้ำยาล้างจาน</div>`,
  q:['ทำไมตัวเร่งใช้ปริมาณน้อยก็ช่วยให้สารตั้งต้นจำนวนมากทำปฏิกิริยาได้','เพราะตัวเร่งไม่ถูกใช้หมด เมื่อจบขั้นหนึ่งแล้วกลับมาช่วยโมเลกุลถัดไปได้อีก (ตามสมบัติ "ได้คืนในปริมาณเท่าเดิม" ที่หนังสือระบุ)']},
 {h:'เชื้อเพลิงทางเลือก: เอทานอลและแก๊สโซฮอล์ (หัวข้อ 4.1.2)',pg:'หนังสือเรียน หน้า 112 (ในหนังสืออยู่หลังกิจกรรม 4.3 อ่านก่อนหรือหลังกิจกรรมก็ได้)',html:`
@@ -700,7 +834,7 @@ const radioGroup=(name,opts)=>`<div class="rg" role="radiogroup" aria-label="${n
 function wireRadio(root,ns,name,cb){ /* radio ผูกกับร่างงาน */
   const els=$$('input[name="'+name+'"]',root),k=ns+'|'+name;
   els.forEach(el=>{el.checked=DR[k]===el.value;el.addEventListener('change',()=>{if(el.checked){DR[k]=el.value;dsave();cb&&cb(el.value);}});});}
-function revealHTML(items){return items.map((r,i)=>`<details class="rd-q"><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('');}
+function revealHTML(items){return items.map((r,i)=>`<details class="rd-q tm-only"><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('');}
 
 /* ======================= กิจกรรม 4.1 ======================= */
 const HMAX=165,YL=200,NECKX=20;
@@ -889,7 +1023,7 @@ function act43(){
   <div class="lab"><h3>แบบบันทึกผลสืบค้น (ปัจจัยละ 1 ตัวอย่าง)</h3><p class="small">ข้อความที่พิมพ์จะบันทึกในเครื่องนี้อัตโนมัติ และ<b>ถูกส่งให้ครูเมื่อกดส่งในแผงส่งผลท้ายหน้า</b> ไม่มีคะแนนอัตโนมัติ ใส่ตัวอย่างอย่างน้อย 2 ปัจจัยจึงถือว่ากิจกรรมเสร็จ</p>
   ${FAC.map(f=>`<div class="box"><h3>ปัจจัย: ${f[1]}</h3>${fieldsHTML([[f[0]+'_e','เหตุการณ์หรือปรากฏการณ์ที่พบ'],[f[0]+'_x','ปัจจัยนี้ทำให้อัตราเปลี่ยนไปทางใด และเพราะอะไร'],[f[0]+'_s','แหล่งข้อมูล']])}</div>`).join('')}
   <div class="res" id="st43" aria-live="polite"></div>${expHTML('p43')}</div>
-  <details class="rd-q"><summary>ดูตัวอย่างผลสืบค้นของคู่มือ (เปิดหลังเขียนของตัวเองแล้ว) หน้า 109</summary>
+  <details class="rd-q tm-only"><summary>ดูตัวอย่างผลสืบค้นของคู่มือ (เปิดหลังเขียนของตัวเองแล้ว) หน้า 109</summary>
   <p><b>ความเข้มข้น:</b> น้ำยาล้างห้องน้ำที่มี HCl เข้มข้นกว่าทำปฏิกิริยากับหินปูนได้เร็วกว่า</p><p><b>อุณหภูมิ:</b> เก็บผลไม้อาหารในตู้เย็นให้สดนาน · ร่างกายอุณหภูมิสูงขึ้น 1 °C ทำให้ต้องการออกซิเจนเพิ่ม ชีพจรและการหายใจเร็วขึ้น</p><p><b>พื้นที่ผิว:</b> เคี้ยวอาหารละเอียดทำให้กรดและเอนไซม์ย่อยได้เร็วขึ้น</p><p><b>ตัวเร่งปฏิกิริยา:</b> หมักเนื้อด้วยยางมะละกอที่มีเอนไซม์ปาเปนย่อยโปรตีน ทำให้เนื้อนุ่ม</p></details>
   ${quizHTML('4.3','จัดประเภทตัวอย่างตามปัจจัย (ตัวอย่างจากคู่มือ)')}`;
 }
@@ -1095,9 +1229,10 @@ function tblHTML(){
   '<div class="btns"><button class="btn" type="button" data-act="check">ตรวจคำตอบ</button><button class="btn alt" type="button" data-act="retry">ทำใหม่</button></div><div class="res" aria-live="polite"></div></div>';}
 function wireTbl(){
   const root=$('#tbl-x41t');if(!root)return;
-  $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;
-    T41.forEach((t,i)=>['r','p'].forEach(k=>{const el=$('#t41_'+k+i,root),w=$('#t41w_'+k+i,root);const ok=el.value!==''&&+el.value===t[k].a;if(el.value!=='')ans++;if(ok)got++;w.classList.remove('hide');w.textContent=(ok?'ถูกต้อง · ':'เฉลย: ')+t[k].o[t[k].a]+' (คู่มือ หน้า 100)';}));
-    const r=$('.res',root);r.className='res '+(ans<10?'bad':'ok');r.textContent=(ans<10?'ยังตอบไม่ครบ ('+ans+'/10) ':'')+'ได้ '+got+' / 10 คะแนน';ls(QNAME.x41t,got,10);};
+  $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;const wrong=[];
+    T41.forEach((t,i)=>['r','p'].forEach(k=>{const el=$('#t41_'+k+i,root),w=$('#t41w_'+k+i,root);const ok=el.value!==''&&+el.value===t[k].a;if(el.value!==''){ans++;if(!ok)wrong.push((i+1)+(k==='r'?' (สารตั้งต้น)':' (ผลิตภัณฑ์)'));}if(ok)got++;
+      if(TM()){w.classList.remove('hide');w.textContent=(ok?'ถูกต้อง · ':'เฉลย: ')+t[k].o[t[k].a]+' (คู่มือ หน้า 100)';}else{w.classList.add('hide');w.textContent='';}}));
+    const r=$('.res',root);r.className='res '+(ans<10?'bad':'ok');r.textContent=(ans<10?'ยังตอบไม่ครบ ('+ans+'/10) ':'')+'ได้ '+got+' / 10 คะแนน'+wrongT(wrong,'ช่อง');ls(QNAME.x41t,got,10);};
   $('[data-act=retry]',root).onclick=()=>{$$('select',root).forEach(e=>e.value='');$$('.why',root).forEach(w=>w.classList.add('hide'));$('.res',root).textContent='';};
 }
 function actEx(){

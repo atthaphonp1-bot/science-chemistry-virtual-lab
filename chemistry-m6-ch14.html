@@ -162,6 +162,134 @@
 
 </script>
 <!-- ls:end -->
+<!-- tm:start -->
+<script>
+/* โหมดครู: ซ่อนเฉลยจากนักเรียน ปลดล็อกด้วยรหัสของครู
+ * ฝังในทุกหน้าโดย tools/inject_site_meta.py (อย่าแก้ในหน้าโดยตรง ให้แก้ที่ไฟล์นี้แล้วรันตัวฝังใหม่)
+ *
+ * ข้อจำกัดที่ต้องรู้: เว็บนี้เป็นไฟล์สถิตบน GitHub Pages รหัสผ่านจึงตรวจในเบราว์เซอร์เท่านั้น
+ * ช่วยกันนักเรียนกดตรวจแล้วเห็นเฉลยโดยไม่ตั้งใจ แต่ไม่ใช่ความลับจริง เพราะเฉลยยังอยู่ในโค้ดของหน้า
+ * (ดู "ดูต้นฉบับหน้าเว็บ" ได้) การซ่อนเฉลยจริงต้องย้ายการตรวจไปไว้ฝั่งเซิร์ฟเวอร์ (เช่น Apps Script)
+ *
+ * วิธีใช้ในโค้ดของหน้า:
+ *   TeacherMode.on()                       -> true เมื่อปลดล็อกแล้ว
+ *   window.addEventListener('teachermode', e => { e.detail.on })   เมื่อสถานะเปลี่ยน
+ *   CSS: .tm-only แสดงเฉพาะครู,  .tm-hide ซ่อนเมื่อเป็นครู
+ */
+(function () {
+  'use strict';
+  var H = '99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e';                 /* SHA-256 ของ "tm1|" + รหัสผ่าน */
+  var K = 'tm_unlock_v1';
+  var state = { on: false };
+  try { state.on = sessionStorage.getItem(K) === H; } catch (_) {}
+
+  /* SHA-256 สำรอง สำหรับบริบทที่ไม่มี crypto.subtle (เช่นเปิดไฟล์ตรง ๆ) */
+  function sha256js(msg) {
+    var utf = unescape(encodeURIComponent(msg)), l = utf.length, w = [], i, j;
+    var k = [], p = [], isP = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (i = 2; k.length < 64; i++) if (isP(i)) { k.push((Math.pow(i, 1 / 3) * 4294967296) | 0); p.push((Math.pow(i, 1 / 2) * 4294967296) | 0); }
+    var h = p.slice(0, 8);
+    utf += '\x80'; while (utf.length % 64 - 56) utf += '\x00';
+    for (i = 0; i < utf.length; i++) { j = utf.charCodeAt(i); w[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    w[w.length] = (l * 8 / 4294967296) | 0; w[w.length] = (l * 8) | 0;
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    for (j = 0; j < w.length;) {
+      var x = w.slice(j, j += 16), o = h.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var x15 = x[i - 15], x2 = x[i - 2];
+        if (i >= 16) x[i] = (x[i - 16] + (rr(x15, 7) ^ rr(x15, 18) ^ (x15 >>> 3)) + x[i - 7] + (rr(x2, 17) ^ rr(x2, 19) ^ (x2 >>> 10))) | 0;
+        var a = o[0], e = o[4];
+        var t1 = (o[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & o[5]) ^ (~e & o[6])) + k[i] + x[i]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & o[1]) ^ (a & o[2]) ^ (o[1] & o[2]))) | 0;
+        o = [(t1 + t2) | 0, a, o[1], o[2], (o[3] + t1) | 0, e, o[5], o[6]];
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
+  }
+  function sha256(s) {
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(sha256js(s));
+  }
+
+  function apply() {
+    document.documentElement.classList.toggle('tm-on', state.on);
+    try { window.dispatchEvent(new CustomEvent('teachermode', { detail: { on: state.on } })); } catch (_) {}
+    paintBtn();
+  }
+
+  window.TeacherMode = {
+    on: function () { return state.on; },
+    unlock: function (pw) {
+      return sha256('tm1|' + String(pw || '')).then(function (hx) {
+        if (hx !== H) return false;
+        state.on = true; try { sessionStorage.setItem(K, H); } catch (_) {}
+        apply(); return true;
+      });
+    },
+    /* ล็อกแล้วโหลดหน้าใหม่ เพื่อล้างเฉลยที่ยังค้างบนจอ (ครูฉายจอแล้วล็อกกลับ นักเรียนต้องไม่เห็น) */
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); try { location.reload(); } catch (_) {} }
+  };
+
+  /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
+  var btn, dlg;
+  function css() {
+    var st = document.createElement('style');
+    st.textContent =
+      'html:not(.tm-on) .tm-only{display:none!important}html.tm-on .tm-hide{display:none!important}' +
+      '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
+      'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
+      '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
+      '.tm-dlg.open{display:flex}.tm-card{width:min(92vw,340px);background:#fff;color:#1d2433;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);font:16px/1.5 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif}' +
+      '.tm-card h2{margin:0 0 6px;font-size:1.1rem}.tm-card p{margin:0 0 12px;color:#4a5570;font-size:.9rem}' +
+      '.tm-card input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #b7c0d6;border-radius:12px;font:inherit}' +
+      '.tm-row{display:flex;gap:8px;margin-top:12px}.tm-row button{flex:1;min-height:44px;border-radius:999px;border:1px solid #b7c0d6;background:#fff;font:600 15px inherit;cursor:pointer;color:#1d2433}' +
+      '.tm-row button.go{background:#1769e0;border-color:#1769e0;color:#fff}.tm-msg{min-height:1.4em;margin-top:8px;color:#b63f43;font-size:.9rem}';
+    document.head.appendChild(st);
+  }
+  function paintBtn() {
+    if (!btn) return;
+    btn.textContent = state.on ? '🔓 โหมดครู (กดเพื่อออก)' : '🔒 ครู';
+    btn.setAttribute('aria-label', state.on ? 'ออกจากโหมดครู' : 'เข้าโหมดครู ใส่รหัสผ่าน');
+  }
+  function openDlg() {
+    if (state.on) { window.TeacherMode.lock(); return; }
+    dlg.classList.add('open'); var i = dlg.querySelector('input'); i.value = ''; dlg.querySelector('.tm-msg').textContent = ''; setTimeout(function () { i.focus(); }, 30);
+  }
+  function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
+  function build() {
+    css();
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
+    dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
+    dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
+      '<input type="password" autocomplete="off" aria-label="รหัสผ่านครู"><div class="tm-msg" aria-live="polite"></div>' +
+      '<div class="tm-row"><button type="button" class="cancel">ยกเลิก</button><button type="button" class="go">ตกลง</button></div></div>';
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var inp = dlg.querySelector('input'), msg = dlg.querySelector('.tm-msg');
+    function submit() {
+      window.TeacherMode.unlock(inp.value).then(function (ok) {
+        if (ok) closeDlg(); else { msg.textContent = 'รหัสผ่านไม่ถูกต้อง'; inp.select(); }
+      });
+    }
+    dlg.querySelector('.go').addEventListener('click', submit);
+    dlg.querySelector('.cancel').addEventListener('click', closeDlg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
+    apply();
+  }
+  if (state.on) document.documentElement.classList.add('tm-on');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+<!-- tm:end -->
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d6b82;--line:#dde4ee;--soft:#f4f7fb;--acc:#3d5a80;--acc2:#e6edf6;--ok:#157a55;--bad:#b63f43;--acc3:#6f8cb3;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Thonburi","Sarabun",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -449,18 +577,22 @@ function quizHTML(act,title){
   return'<div class="box" id="quiz-'+qid(act)+'"><h3>'+(title||'แบบทดสอบสั้น')+' (ข้อละ 1 คะแนน)</h3>'+QUIZ[act].map((q,i)=>'<fieldset class="q exf" data-i="'+i+'"><legend>'+(i+1)+'. '+q.q+'</legend>'+q.o.map((o,j)=>'<label class="opt"><input type="radio" name="q'+qid(act)+'_'+i+'" value="'+j+'"><span>'+o+'</span></label>').join('')+'<div class="why hide"></div></fieldset>').join('')+
   '<div class="btns"><button class="btn" type="button" data-act="check">ตรวจคำตอบ</button><button class="btn alt" type="button" data-act="retry">ทำใหม่</button></div><div class="res" aria-live="polite"></div></div>';
 }
+const isT=()=>!!(window.TeacherMode&&TeacherMode.on());
 function wireQuiz(act,tab){
   const root=$('#quiz-'+qid(act));if(!root)return;const qs=QUIZ[act];
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     $$('.q',root).forEach((el,i)=>{
       const sel=el.querySelector('input:checked'),why=$('.why',el);
-      if(sel){answered++;if(+sel.value===qs[i].a)got++;}
-      why.classList.remove('hide');why.innerHTML=(sel&&+sel.value===qs[i].a?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;
+      const ok=!!sel&&+sel.value===qs[i].a;
+      if(sel){answered++;if(ok)got++;else wrong.push(i+1);}
+      /* เฉลยและคำอธิบายแสดงเฉพาะโหมดครู */
+      if(isT()){why.classList.remove('hide');why.innerHTML=(ok?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;}
+      else{why.classList.add('hide');why.innerHTML='';}
     });
-    const r=$('.res',root);
-    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)';}
-    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน';}
+    const r=$('.res',root),wr=wrong.length?' · ข้อที่ยังไม่ถูก: '+wrong.join(', '):'';
+    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)'+wr;}
+    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน'+wr;}
     ls(QNAME[act],got,qs.length);
     if(answered===qs.length&&tab!==false){st.q=st.q||{};st.q[act]=true;save();const need=TABQ[tab||act]||[tab||act];if(need.every(a=>st.q[a]))markDone(tab||act);}
   };
@@ -659,7 +791,7 @@ function act141(){
   return`<h2>กิจกรรม 14.1 การแก้ปัญหาด้วยวิธีการทางวิทยาศาสตร์โดยใช้ความรู้ทางเคมี</h2><p class="sub">คู่มือครู หน้า 11–18 · งานเขียนบันทึกในเครื่องนี้ และส่งให้ครูพร้อมคะแนนเมื่อกดส่ง ไม่มีคะแนนอัตโนมัติ (มีคะแนนเฉพาะแบบทดสอบท้ายกิจกรรม)</p>
   <div class="cols"><div class="box"><h3>จุดประสงค์ (ตามคู่มือ)</h3><ol><li>ระบุปัญหาจากสถานการณ์ที่กำหนด</li><li>ตั้งคำถาม สมมติฐาน และระบุตัวแปรโดยใช้ความรู้ทางเคมี</li><li>ออกแบบวิธีตรวจสอบสมมติฐาน</li><li>นำเสนอแนวทางการแก้ปัญหา</li></ol></div>
   <div class="box"><h3>วิธีทำกิจกรรม (เรียบเรียงใหม่จากคู่มือ)</h3><ol><li>เลือกหนึ่งสถานการณ์ ระบุปัญหา ตั้งคำถาม และเลือกคำสำคัญสำหรับสืบค้น (เช่น CFC replacement, sunscreen ingredients, UVB protection)</li><li>อภิปรายข้อมูลในกลุ่ม</li><li>ตั้งสมมติฐาน กำหนดตัวแปร ออกแบบวิธีตรวจสอบ</li><li>นำเสนอและอภิปรายในชั้นเรียน (คู่มือเสนอเวลา 10 ชั่วโมง)</li></ol></div></div>
-  <div class="lab"><h3>ตัวช่วยวางแผนแก้ปัญหา</h3><p class="small">เลือกสถานการณ์ แล้วเขียนทีละขั้น ตัวอย่างจากคู่มือซ่อนไว้ให้เปิดดูหลังเขียนของตัวเองแล้ว (สถานการณ์ 1 และ 2 เป็นของคู่มือ หัวข้อของฉันเองเป็นของคุณ)</p>
+  <div class="lab"><h3>ตัวช่วยวางแผนแก้ปัญหา</h3><p class="small">เลือกสถานการณ์ แล้วเขียนทีละขั้น ตัวอย่างจากคู่มือมีให้เฉพาะโหมดครู (สถานการณ์ 1 และ 2 เป็นของคู่มือ หัวข้อของฉันเองเป็นของคุณ)</p>
   <div class="btns" id="scChips" role="group" aria-label="เลือกสถานการณ์">${Object.keys(SC141).map(k=>`<button class="chip" type="button" data-sc="${k}" aria-pressed="false">${SC141[k].label}</button>`).join('')}</div><div id="scBody"></div></div>
   <div class="lab"><h3>เครื่องคิดเลข SPF (ประกอบสถานการณ์ 2)</h3><p class="small">SPF = MEDp ÷ MEDu ตามคู่มือ หน้า 16 ค่าเริ่มต้นเป็นตัวเลขสมมติของผู้จัดทำหน้า ไม่ใช่ข้อมูลจริง ร้อยละที่กรองคำนวณจาก 100(1 − 1/SPF) ซึ่งตรงกับตารางในคู่มือ (ข้อสังเกตของผู้จัดทำหน้า)</p>
   <div class="ledrow"><label>MEDu (ผิวไม่ทาครีม) หน่วยปริมาณรังสีสมมติ<input type="number" id="spfU" min="1" step="1" value="20"></label><label>MEDp (ผิวทาครีม) หน่วยเดียวกัน<input type="number" id="spfP" min="1" step="1" value="600"></label></div>
@@ -670,7 +802,7 @@ function act141(){
 function renderSc(){
   const s=SC141[sc141],ns='14.1:'+sc141,root=$('#scBody');if(!root)return;
   root.innerHTML=`<p>${s.intro}</p><div class="pbar" aria-hidden="true"><i id="scBar"></i></div><div class="small" id="scProg" aria-live="polite"></div>`+
-   STEPS141.map((t,i)=>`<div class="q"><label class="lbl" for="p_${t[0]}"><span class="stepno">${i+1}</span>${t[1]}</label>${t[2]?`<div class="small">${t[2]}</div>`:''}<textarea id="p_${t[0]}" data-d="${t[0]}" placeholder="พิมพ์ที่นี่"></textarea>${s.ex?`<details class="rd-q"><summary>ดูตัวอย่างจากคู่มือ</summary><p>${s.ex[t[0]]}</p></details>`:''}</div>`).join('')+expHTML('p141');
+   STEPS141.map((t,i)=>`<div class="q"><label class="lbl" for="p_${t[0]}"><span class="stepno">${i+1}</span>${t[1]}</label>${t[2]?`<div class="small">${t[2]}</div>`:''}<textarea id="p_${t[0]}" data-d="${t[0]}" placeholder="พิมพ์ที่นี่"></textarea>${s.ex?`<details class="rd-q tm-only"><summary>ดูตัวอย่างจากคู่มือ</summary><p>${s.ex[t[0]]}</p></details>`:''}</div>`).join('')+expHTML('p141');
   const prog=()=>{const n=STEPS141.filter(t=>dget(ns,t[0]).trim().length>=8).length;$('#scProg').textContent='กรอกแล้ว '+n+' / '+STEPS141.length+' ขั้น';$('#scBar').style.width=(n/STEPS141.length*100)+'%';};
   wireDraft(root,ns,prog);prog();
   wireExp('p141',()=>textOf(ns,STEPS141.map(t=>[t[0],t[1]]),'แผนแก้ปัญหา (กิจกรรม 14.1) · '+s.label),'plan-14-1.txt');
@@ -712,7 +844,7 @@ function act142(){
   <ul class="cond" id="c_cond" aria-label="เช็กเงื่อนไขของโจทย์"></ul>
   <h3>บันทึกการทดลอง</h3><div class="tw"><table class="tbl-sm wide"><thead><tr><th>ครั้งที่</th><th class="l">สาร</th><th>มวล (g)</th><th>น้ำ (mL)</th><th>ยาว (cm)</th><th>ต่อ</th><th>R (Ω)</th><th>I (mA)</th><th class="l">ผล</th></tr></thead><tbody id="c_log"><tr><td colspan="9" class="small">ยังไม่มีบันทึก กด "ต่อวงจร" เพื่อบันทึกครั้งแรก</td></tr></tbody></table></div></div>
   <div class="lab"><h3>แบบบันทึกข้อมูลการดำเนินการ (7 ข้อตามคู่มือ)</h3><p class="small">คู่มือให้บันทึกข้อ 1–4 ก่อนลงมือ แล้วบันทึกผลและการปรับปรุงภายหลัง</p>${fieldsHTML(F142)}${expHTML('p142')}
-  <details class="rd-q"><summary>ดูตัวอย่างผลในคู่มือ (เปิดหลังเขียนของตัวเองแล้ว)</summary><ol><li>ต่อด้วยสายไฟคลิป LED สว่างทั้งสองหลอด แต่เปลี่ยนเป็นแป้งโดว์ไม่สว่าง</li><li>ปัญหา: แป้งโดว์ไม่นำไฟฟ้า เงื่อนไข: LED 2 หลอดสว่างตามผัง · สารเพียง 1 ชนิด · 30 นาที · สารน้อยที่สุด</li><li>เลือกเกลือแกง เพราะ NaCl และ NaHCO₃ แตกตัวเป็นไอออนนำไฟฟ้าได้ แต่ NaCl ให้ประจุต่อมวลสูงกว่าจึงใช้น้อยกว่า ส่วนน้ำตาลไม่แตกตัว</li><li>ละลายเกลือ 0.2 g ในน้ำ 1 mL นวดกับแป้ง ปั้นเส้นยาว 18 cm ต่อกับ LED 2 หลอดและรางถ่าน สังเกตความสว่าง</li><li>ครั้งแรกไม่สว่างทั้งสองหลอด</li><li>เตรียมสารละลายเกลือ 0.2 g ในน้ำ 1 mL เพิ่ม แล้วนวดเพิ่มอีก 2 ครั้ง</li><li>วิธีที่ได้ผล: เกลือ 0.6 g ในน้ำ 3 mL นวดให้เข้ากัน ปั้นเส้น 18 cm ต่อ LED ทั้งสองและรางถ่าน ครั้งต่อไปอาจปรับน้ำให้ขึ้นรูปง่ายและนำไฟฟ้าดี</li></ol></details></div>
+  <details class="rd-q tm-only"><summary>ดูตัวอย่างผลในคู่มือ (เปิดหลังเขียนของตัวเองแล้ว)</summary><ol><li>ต่อด้วยสายไฟคลิป LED สว่างทั้งสองหลอด แต่เปลี่ยนเป็นแป้งโดว์ไม่สว่าง</li><li>ปัญหา: แป้งโดว์ไม่นำไฟฟ้า เงื่อนไข: LED 2 หลอดสว่างตามผัง · สารเพียง 1 ชนิด · 30 นาที · สารน้อยที่สุด</li><li>เลือกเกลือแกง เพราะ NaCl และ NaHCO₃ แตกตัวเป็นไอออนนำไฟฟ้าได้ แต่ NaCl ให้ประจุต่อมวลสูงกว่าจึงใช้น้อยกว่า ส่วนน้ำตาลไม่แตกตัว</li><li>ละลายเกลือ 0.2 g ในน้ำ 1 mL นวดกับแป้ง ปั้นเส้นยาว 18 cm ต่อกับ LED 2 หลอดและรางถ่าน สังเกตความสว่าง</li><li>ครั้งแรกไม่สว่างทั้งสองหลอด</li><li>เตรียมสารละลายเกลือ 0.2 g ในน้ำ 1 mL เพิ่ม แล้วนวดเพิ่มอีก 2 ครั้ง</li><li>วิธีที่ได้ผล: เกลือ 0.6 g ในน้ำ 3 mL นวดให้เข้ากัน ปั้นเส้น 18 cm ต่อ LED ทั้งสองและรางถ่าน ครั้งต่อไปอาจปรับน้ำให้ขึ้นรูปง่ายและนำไฟฟ้าดี</li></ol></details></div>
   <div class="box"><h3>ตรวจตนเองตามเกณฑ์ระหว่างทำกิจกรรม</h3><div id="rub142">${checksHTML(RUB142)}</div></div>
   ${quizHTML('14.2')}`;
 }
@@ -928,7 +1060,7 @@ function act147(){
   <div class="q"><label class="lbl" for="c_ref">แหล่งอ้างอิงที่ใช้สืบค้น (เขียนตามรูปแบบจาก 14.4)</label><textarea id="c_ref" data-d="c_ref" placeholder="พิมพ์ที่นี่"></textarea></div>
   <div class="res" id="cfState" aria-live="polite"></div>${expHTML('p147')}</div>
   <div class="box"><h3>รายการตรวจ (ติ๊กเพื่อทบทวนตัวเอง)</h3><div id="rub147">${checksHTML(RUB147)}</div></div>
-  <details class="rd-q"><summary>ดูตัวอย่างผลสืบค้นในคู่มือ (เปิดหลังเขียนของตัวเองแล้ว)</summary>
+  <details class="rd-q tm-only"><summary>ดูตัวอย่างผลสืบค้นในคู่มือ (เปิดหลังเขียนของตัวเองแล้ว)</summary>
   <p><b>1. วทท. ครั้งที่ 13</b> (The 13th Conference on Science and Technology for Youths) · theme: นวัตกรรมสร้างสรรค์สู่การอนุรักษ์อย่างยั่งยืน · 16–17 กรกฎาคม 2561 · ศูนย์นิทรรศการและการประชุมไบเทค กรุงเทพฯ · จัดโดย สสวท. ร่วมกับมหาวิทยาลัยวลัยลักษณ์ จุฬาลงกรณ์มหาวิทยาลัย สพฐ. สกอ. และ สวทช. · รูปแบบ: นำเสนอวิจัยแบบบรรยายและโปสเตอร์ บรรยายและอบรมเชิงปฏิบัติการจากผู้ทรงคุณวุฒิ แนะนำแนวทางการศึกษาต่อ</p>
   <p><b>2. NAC2019</b> (15th NSTDA Annual Conference) · theme: เศรษฐกิจแห่งอนาคตไทย ก้าวไกลด้วยวิทยาศาสตร์ เทคโนโลยี และนวัตกรรม · 25–28 มีนาคม 2562 · อุทยานวิทยาศาสตร์ประเทศไทย ปทุมธานี · จัดโดย สวทช. · รูปแบบ: สัมมนาวิชาการ นิทรรศการ เยี่ยมชมห้องปฏิบัติการวิจัยและทดสอบ กิจกรรมวิทยาศาสตร์สำหรับเยาวชน</p>
   <p><b>3. YSC 2019</b> (Young Scientist Competition) · ไม่ระบุ theme · ลงทะเบียน 25 ก.ค. 2561 รับข้อเสนอโครงงาน 1 ก.ย. 2561 ประกาศผลรอบข้อเสนอ 19 ต.ค. 2561 ค่ายโครงงาน พ.ย. 2561 พัฒนาโครงงาน พ.ย. 2561–ม.ค. 2562 ส่งผลงาน 15 ม.ค. 2562 รอบชิงชนะเลิศ 12–15 มี.ค. 2562 ไปงาน Intel ISEF 12–17 พ.ค. 2562 · รอบชิงฯ ที่ไอส์แลนด์ฮอลล์ ถนนรามอินทรา กรุงเทพฯ · จัดโดยเนคเทค · ประกวดโครงงานนักเรียน ม.2–6 แปดสาขา: คอมพิวเตอร์ คณิตศาสตร์ เคมี ชีววิทยา ฟิสิกส์ พลังงานและดาราศาสตร์ วัสดุศาสตร์ วิทยาศาสตร์สิ่งแวดล้อม วิศวกรรมศาสตร์</p></details>
@@ -953,7 +1085,7 @@ function act148(){
   <div class="box"><h3>จุดประสงค์ (ตามคู่มือ)</h3><ol><li>เข้าร่วมการประชุมวิชาการ</li><li>จัดทำสรุปรายงานการเข้าร่วมประชุมวิชาการ</li></ol><p class="small">คู่มือแนะนำให้เข้าร่วมงานของหน่วยงานต่าง ๆ หรือครูจัดประชุมวิชาการระดับห้อง โรงเรียน หรือกลุ่มโรงเรียน</p></div>
   ${quizHTML('14.8','จัดประเภทคำถามในงานประชุม')}
   <div class="lab"><h3>ฝึกเขียนคำถามใหม่</h3><p class="small">เลือกคำถามที่ไม่เหมาะสมข้างบนหนึ่งข้อ แล้วเขียนใหม่ให้เฉพาะเจาะจงหรือสุภาพ (ฝึกเอง ไม่มีคะแนน)</p>${fieldsHTML([['w1','คำถามเดิม'],['w2','คำถามที่เขียนใหม่']])}
-  <details class="rd-q"><summary>ดูแนวทางจากคู่มือ</summary><p>ถ้าไม่เข้าใจส่วนใด ให้ถามเจาะจง เช่น "เพราะเหตุใดจึงต้องทำการทดลองในส่วน…" · ถ้าอยากรู้เรื่องที่งานไม่ได้ทำแต่เกี่ยวข้อง ให้ให้เหตุผลหรือสมมติฐานประกอบ · ถ้าสงสัยว่างานซ้ำ ให้ถามว่าส่วนใดใหม่หรือผู้นำเสนอทำส่วนใด</p></details></div>
+  <details class="rd-q tm-only"><summary>ดูแนวทางจากคู่มือ</summary><p>ถ้าไม่เข้าใจส่วนใด ให้ถามเจาะจง เช่น "เพราะเหตุใดจึงต้องทำการทดลองในส่วน…" · ถ้าอยากรู้เรื่องที่งานไม่ได้ทำแต่เกี่ยวข้อง ให้ให้เหตุผลหรือสมมติฐานประกอบ · ถ้าสงสัยว่างานซ้ำ ให้ถามว่าส่วนใดใหม่หรือผู้นำเสนอทำส่วนใด</p></details></div>
   <div class="lab"><h3>รายงานสรุปการเข้าร่วมประชุม</h3>${fieldsHTML(F148)}${expHTML('p148')}</div>
   <div class="box"><h3>ตรวจตนเองตามเกณฑ์</h3><div id="rub148">${checksHTML(RUB148)}</div></div>`;
 }
