@@ -234,7 +234,8 @@
         apply(); return true;
       });
     },
-    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+    /* ล็อกแล้วโหลดหน้าใหม่ เพื่อล้างเฉลยที่ยังค้างบนจอ (ครูฉายจอแล้วล็อกกลับ นักเรียนต้องไม่เห็น) */
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); try { location.reload(); } catch (_) {} }
   };
 
   /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
@@ -242,7 +243,7 @@
   function css() {
     var st = document.createElement('style');
     st.textContent =
-      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      'html:not(.tm-on) .tm-only{display:none!important}html.tm-on .tm-hide{display:none!important}' +
       '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
       'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
       '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
@@ -279,7 +280,7 @@
     }
     dlg.querySelector('.go').addEventListener('click', submit);
     dlg.querySelector('.cancel').addEventListener('click', closeDlg);
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
@@ -761,7 +762,7 @@ const READ={
 <p>ในปฏิกิริยาหนึ่ง สารตั้งต้นลดลงเมื่อผลิตภัณฑ์เพิ่มขึ้น ถ้าสารตั้งต้นหมดเร็ว ผลิตภัณฑ์ก็เพิ่มเร็ว จึงบอกความเร็วของปฏิกิริยาได้จาก<b>การเปลี่ยนแปลงปริมาณสารต่อเวลา</b> เรียกว่า <b>อัตราการเกิดปฏิกิริยา</b></p>
 <p><b>ตัวเร่งปฏิกิริยา</b>คือสารที่ทำให้ปฏิกิริยาเกิดเร็วขึ้น โดยผลิตภัณฑ์ยังเป็นสารเดิม และเมื่อจบปฏิกิริยาจะได้ตัวเร่งกลับคืนในปริมาณเท่าเดิม จึงใช้เพียงเล็กน้อยก็พอ ตัวอย่างจากหนังสือ: เอนไซม์ย่อยอาหาร คลอโรฟิลล์ในการสังเคราะห์ด้วยแสง แพลทินัมในอุตสาหกรรมน้ำมัน</p>
 <p>กิจกรรม 4.1 ใช้การสลายตัวของไฮโดรเจนเปอร์ออกไซด์: <span class="eq">2H<sub>2</sub>O<sub>2</sub>(aq) → 2H<sub>2</sub>O(l) + O<sub>2</sub>(g)</span> น้ำยาล้างจานช่วยจับแก๊ส O<sub>2</sub> ไว้เป็นฟองเพื่อให้เห็นและเปรียบเทียบปริมาณได้ (คำอธิบายของผู้จัดทำหน้า คู่มือส่วนที่อ่านได้ไม่ได้เฉลยหน้าที่ข้อนี้)</p>
-<details class="rd-q"><summary>ความรู้เพิ่มเติมสำหรับครู (หน้า 104): I⁻ ถูกใช้แล้วคืนกลับอย่างไร</summary><p>คู่มือแสดงสองขั้น: H<sub>2</sub>O<sub>2</sub> + I⁻ → H<sub>2</sub>O + OI⁻ แล้ว OI⁻ + H<sub>2</sub>O<sub>2</sub> → O<sub>2</sub> + I⁻ + H<sub>2</sub>O จะเห็นว่า I⁻ ถูกใช้ในขั้นแรกและเกิดกลับคืนในขั้นสอง รวมสองขั้นได้ 2H<sub>2</sub>O<sub>2</sub> → 2H<sub>2</sub>O + O<sub>2</sub> (นับอะตอมได้สมดุล) ตัวเร่งจึงไม่ปรากฏในสมการรวม</p></details>
+<details class="rd-q tm-only"><summary>ความรู้เพิ่มเติมสำหรับครู (หน้า 104): I⁻ ถูกใช้แล้วคืนกลับอย่างไร</summary><p>คู่มือแสดงสองขั้น: H<sub>2</sub>O<sub>2</sub> + I⁻ → H<sub>2</sub>O + OI⁻ แล้ว OI⁻ + H<sub>2</sub>O<sub>2</sub> → O<sub>2</sub> + I⁻ + H<sub>2</sub>O จะเห็นว่า I⁻ ถูกใช้ในขั้นแรกและเกิดกลับคืนในขั้นสอง รวมสองขั้นได้ 2H<sub>2</sub>O<sub>2</sub> → 2H<sub>2</sub>O + O<sub>2</sub> (นับอะตอมได้สมดุล) ตัวเร่งจึงไม่ปรากฏในสมการรวม</p></details>
 <div class="warn"><b>ข้อควรระวังตามคู่มือ (หน้า 104):</b> H<sub>2</sub>O<sub>2</sub> มีฤทธิ์กัดกร่อน ต้องระวังเวลาเท และให้สังเกตลักษณะก่อนเติมน้ำยาล้างจาน</div>`,
  q:['ทำไมตัวเร่งใช้ปริมาณน้อยก็ช่วยให้สารตั้งต้นจำนวนมากทำปฏิกิริยาได้','เพราะตัวเร่งไม่ถูกใช้หมด เมื่อจบขั้นหนึ่งแล้วกลับมาช่วยโมเลกุลถัดไปได้อีก (ตามสมบัติ "ได้คืนในปริมาณเท่าเดิม" ที่หนังสือระบุ)']},
 {h:'เชื้อเพลิงทางเลือก: เอทานอลและแก๊สโซฮอล์ (หัวข้อ 4.1.2)',pg:'หนังสือเรียน หน้า 112 (ในหนังสืออยู่หลังกิจกรรม 4.3 อ่านก่อนหรือหลังกิจกรรมก็ได้)',html:`

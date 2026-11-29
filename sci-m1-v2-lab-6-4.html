@@ -246,7 +246,8 @@
         apply(); return true;
       });
     },
-    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+    /* ล็อกแล้วโหลดหน้าใหม่ เพื่อล้างเฉลยที่ยังค้างบนจอ (ครูฉายจอแล้วล็อกกลับ นักเรียนต้องไม่เห็น) */
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); try { location.reload(); } catch (_) {} }
   };
 
   /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
@@ -254,7 +255,7 @@
   function css() {
     var st = document.createElement('style');
     st.textContent =
-      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      'html:not(.tm-on) .tm-only{display:none!important}html.tm-on .tm-hide{display:none!important}' +
       '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
       'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
       '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
@@ -291,7 +292,7 @@
     }
     dlg.querySelector('.go').addEventListener('click', submit);
     dlg.querySelector('.cancel').addEventListener('click', closeDlg);
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
@@ -679,7 +680,7 @@ $('qBtn').addEventListener('click',()=>{
   S.q=a1;S.qv=v;S.q2=a2;S.q5=$('q5').value;S.qDone=true;save();if(TM())$('q5Ans').style.display='block';
   const tot=sc1+sc2;window.LabScore&&window.LabScore.set('คำถามท้ายกิจกรรม',tot,7);$('qFb').className='fb'+(tot===7?'':' err');
   $('qFb').textContent=tot===7?'ถูกครบทุกข้อที่ตรวจได้ (7 ข้อ) ลองเทียบข้อ 5 กับแนวคำตอบด้านล่าง':`ถูก ${tot}/7 ข้อ ทบทวนตารางผล กราฟ และแนวคำตอบด้านล่าง`+(okV?'':' (ข้อ 6: ตัวแปรต้นคือระยะห่าง/จำนวนแผ่นใส ตัวแปรตามคือเวลาหรืออัตราเร็ว ตัวแปรควบคุมคืออุณหภูมิน้ำ ระดับน้ำ และระยะวัด)');
-  if(!TM())$('qFb').textContent=`ถูก ${tot}/7 ข้อ · ข้อ 5 และ 8 ให้ครูตรวจ`;
+  if(!TM()){const w=[];a1.forEach((x,i)=>{if(x!==k1[i])w.push(i+1);});if(!okV)w.push(6);a2.forEach((x,i)=>{if(x!=='a')w.push(7+i);});$('qFb').textContent=`ถูก ${tot}/7 ข้อ`+(w.length?` · ข้อที่ยังไม่ถูก: ${w.join(', ')}`:'')+' · ข้อ 5 ให้ครูตรวจ';}
 });
 $('zBtn').addEventListener('click',()=>{
   const a=['z1','z2','z3','z4'].map(sel);if(a.some(x=>!x)){$('zFb').textContent='กรุณาตอบให้ครบทุกข้อ';$('zFb').className='fb err';return;}

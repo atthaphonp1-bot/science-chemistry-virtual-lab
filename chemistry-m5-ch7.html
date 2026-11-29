@@ -234,7 +234,8 @@
         apply(); return true;
       });
     },
-    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+    /* ล็อกแล้วโหลดหน้าใหม่ เพื่อล้างเฉลยที่ยังค้างบนจอ (ครูฉายจอแล้วล็อกกลับ นักเรียนต้องไม่เห็น) */
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); try { location.reload(); } catch (_) {} }
   };
 
   /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
@@ -242,7 +243,7 @@
   function css() {
     var st = document.createElement('style');
     st.textContent =
-      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      'html:not(.tm-on) .tm-only{display:none!important}html.tm-on .tm-hide{display:none!important}' +
       '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
       'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
       '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
@@ -279,7 +280,7 @@
     }
     dlg.querySelector('.go').addEventListener('click', submit);
     dlg.querySelector('.cancel').addEventListener('click', closeDlg);
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); submit(); } });
     dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
@@ -987,7 +988,7 @@ const TF=['ถูกต้อง','ไม่ถูกต้อง'];
 const GR=['เส้นตรงขนานแกนนอน (ค่าคงที่)','เส้นตรงลาดขึ้นผ่านจุดกำเนิด','เส้นโค้งลดลง (ไฮเพอร์โบลา)','เส้นตรงลาดลง'];
 const EX7=[
  {t:'ระบุว่าข้อความต่อไปนี้ถูกต้องหรือไม่ (คู่มือ หน้า 55)',
-  p:[['1.1 ลดความดันของแก๊สลงครึ่งหนึ่ง ปริมาตรเพิ่มเป็น 2 เท่า เมื่อ T และ n คงที่',0],['1.2 ผลต่างของอุณหภูมิในหน่วยเคลวินเท่ากับผลต่างในหน่วยองศาเซลเซียสเสมอ',0],['1.3 ลูกปิงปองที่บุบ นำไปแช่ในตู้เย็นแล้วจะพองกลับเหมือนเดิม',1],['1.4 เมื่อหายใจเข้า ปริมาตรทรวงอกเพิ่มเพราะจำนวนโมเลกุลอากาศในปอดเพิ่ม (ตามเฉลยของหนังสือ)',0],['1.5 เมื่อ P เป็นความดันของแก๊สในภาชนะปิดปริมาตรคงที่ และ x คืออุณหภูมิ °C แล้ว P/(x + 273) คงที่',0]].map(([l,a])=>({t:'mcq',l,o:TF,a})).concat([{t:'text',l:'1.3 ถ้าไม่ถูกต้อง ให้เขียนข้อความที่ถูกต้อง'}]),
+  p:[['1.1 ลดความดันของแก๊สลงครึ่งหนึ่ง ปริมาตรเพิ่มเป็น 2 เท่า เมื่อ T และ n คงที่',0],['1.2 ผลต่างของอุณหภูมิในหน่วยเคลวินเท่ากับผลต่างในหน่วยองศาเซลเซียสเสมอ',0],['1.3 ลูกปิงปองที่บุบ นำไปแช่ในตู้เย็นแล้วจะพองกลับเหมือนเดิม',1],['1.4 เมื่อหายใจเข้า ปริมาตรทรวงอกเพิ่มเพราะจำนวนโมเลกุลอากาศในปอดเพิ่ม <span class="tm-only">(ตามเฉลยของหนังสือ)</span>',0],['1.5 เมื่อ P เป็นความดันของแก๊สในภาชนะปิดปริมาตรคงที่ และ x คืออุณหภูมิ °C แล้ว P/(x + 273) คงที่',0]].map(([l,a])=>({t:'mcq',l,o:TF,a})).concat([{t:'text',l:'1.3 ถ้าไม่ถูกต้อง ให้เขียนข้อความที่ถูกต้อง'}]),
   s:'1.1 ถูก: P₁V₁ = P₂V₂ (P ลดครึ่ง V เป็น 2 เท่า) · 1.2 ถูก: ขนาดของ 1 K เท่ากับ 1 °C · 1.3 ไม่ถูก: ลูกปิงปองที่บุบต้องนำไปแช่น้ำร้อน เพราะต้องให้อากาศภายในขยายตัว (อุณหภูมิเพิ่ม ปริมาตรเพิ่ม) · 1.4 ถูกตามเฉลยหนังสือ (หายใจเข้าทรวงอกขยาย อากาศเข้ามาในปอด ทำให้จำนวนโมเลกุลในปอดมากขึ้น) · 1.5 ถูก: P ∝ T(K) = x + 273 (กฎของเกย์–ลูสแซก)'},
  {t:'เส้นกราฟของแต่ละความสัมพันธ์ต่อไปนี้ (P ความดัน, V ปริมาตร, T อุณหภูมิในหน่วยเคลวิน, n จำนวนโมล) เป็นอย่างไร (แกนของแต่ละข้อตามที่หนังสือกำหนด)',
   p:[['2.1 PV (แกน y) กับ P (แกน x) ตามกฎของบอยล์',0],['2.2 V/T (แกน y) กับ T (แกน x) ตามกฎของชาร์ล',0],['2.3 P/T (แกน y) กับ T (แกน x) ตามกฎของเกย์–ลูสแซก',0],['2.4 V (แกน y) กับ n (แกน x) ตามกฎของอาโวกาโดร',1]].map(([l,a])=>({t:'mcq',l,o:GR,a})),
