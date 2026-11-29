@@ -524,6 +524,8 @@ try {
   const chrome = await launchChrome({ port: opt('--port') ? +opt('--port') : 0 });
   c = await connect(chrome.port);
   await c.send('Page.addScriptToEvaluateOnNewDocument', { source: DRIVER });
+  // โหมดครู: ตั้งค่าปลดล็อกก่อนสคริปต์ของหน้าทำงาน เพื่อให้ตรวจเฉลย/คำอธิบายได้ (ใช้ --student เพื่อทดสอบมุมมองนักเรียน)
+  if (!process.argv.includes('--student')) await c.send('Page.addScriptToEvaluateOnNewDocument', { source: "try{sessionStorage.setItem('tm_unlock_v1','99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e')}catch(e){}" });
   await c.send('Emulation.setFocusEmulationEnabled', { enabled: true }).catch(() => { });
   await setWidth(1280);
   for (const [name, fn] of CHECKS) {

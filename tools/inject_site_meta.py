@@ -88,11 +88,16 @@ def submit_block(f, title):
 
 
 AP = "<!-- ap:start -->\n<style>\n" + open("tools/apple_theme.css", encoding="utf8").read() + "</style>\n<!-- ap:end -->\n"
+# โหมดครู: เก็บเฉพาะ hash (SHA-256 ของ "tm1|" + รหัสผ่าน) ไม่เก็บรหัสผ่านตรง ๆ
+TM_HASH = "99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e"
+TM = ("<!-- tm:start -->\n<script>\n"
+      + open("tools/teacher_mode.js", encoding="utf8").read().replace("__TM_HASH__", TM_HASH)
+      + "</script>\n<!-- tm:end -->\n")
 WM_FOOT = f'<!-- wm:foot:start -->\n<footer class="site-credit">{CREDIT}</footer>\n<!-- wm:foot:end -->\n'
 
 
 def strip(s):
-    for tag in ("og", "wm:css", "wm:foot", "ls", "ap"):
+    for tag in ("og", "wm:css", "wm:foot", "ls", "ap", "tm"):
         s = re.sub(rf"<!-- {tag}:start -->.*?<!-- {tag}:end -->\n?", "", s, flags=re.S)
     return re.sub(r"(</title>)\n+", r"\1", s, count=1)   # ไม่ให้บรรทัดว่างสะสมทุกครั้งที่รัน
 
@@ -112,7 +117,7 @@ for f in sorted(glob.glob("sci-m1-v2*.html")):
         '<meta name="twitter:card" content="summary_large_image">\n'
         "<!-- og:end -->\n"
     )
-    s = s.replace("</title>", "</title>\n" + og + WM_CSS + submit_block(f, title), 1)
+    s = s.replace("</title>", "</title>\n" + og + WM_CSS + submit_block(f, title) + TM, 1)
     s = s.replace("</head>", AP + "</head>", 1)
     s = s.replace("</body>", WM_FOOT + "</body>", 1)
     open(f, "w", encoding="utf8").write(s)
@@ -122,7 +127,7 @@ for f in sorted(glob.glob("sci-m1-v2*.html")):
 for f in ["index.html", "solar-system-m3.html"] + sorted(glob.glob("chemistry-m4*.html")) + sorted(glob.glob("chemistry-m5*.html")) + sorted(glob.glob("chemistry-m6*.html")):
     s = strip(open(f, encoding="utf8").read())
     title = re.search(r"<title>(.*?)</title>", s).group(1)
-    s = s.replace("</title>", "</title>\n" + WM_CSS + submit_block(f, title), 1)
+    s = s.replace("</title>", "</title>\n" + WM_CSS + submit_block(f, title) + ("" if f == "index.html" else TM), 1)
     s = s.replace("</head>", AP + "</head>", 1)
     s = s.replace("</body>", WM_FOOT + "</body>", 1)
     open(f, "w", encoding="utf8").write(s)

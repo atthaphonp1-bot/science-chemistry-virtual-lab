@@ -162,6 +162,133 @@
 
 </script>
 <!-- ls:end -->
+<!-- tm:start -->
+<script>
+/* โหมดครู: ซ่อนเฉลยจากนักเรียน ปลดล็อกด้วยรหัสของครู
+ * ฝังในทุกหน้าโดย tools/inject_site_meta.py (อย่าแก้ในหน้าโดยตรง ให้แก้ที่ไฟล์นี้แล้วรันตัวฝังใหม่)
+ *
+ * ข้อจำกัดที่ต้องรู้: เว็บนี้เป็นไฟล์สถิตบน GitHub Pages รหัสผ่านจึงตรวจในเบราว์เซอร์เท่านั้น
+ * ช่วยกันนักเรียนกดตรวจแล้วเห็นเฉลยโดยไม่ตั้งใจ แต่ไม่ใช่ความลับจริง เพราะเฉลยยังอยู่ในโค้ดของหน้า
+ * (ดู "ดูต้นฉบับหน้าเว็บ" ได้) การซ่อนเฉลยจริงต้องย้ายการตรวจไปไว้ฝั่งเซิร์ฟเวอร์ (เช่น Apps Script)
+ *
+ * วิธีใช้ในโค้ดของหน้า:
+ *   TeacherMode.on()                       -> true เมื่อปลดล็อกแล้ว
+ *   window.addEventListener('teachermode', e => { e.detail.on })   เมื่อสถานะเปลี่ยน
+ *   CSS: .tm-only แสดงเฉพาะครู,  .tm-hide ซ่อนเมื่อเป็นครู
+ */
+(function () {
+  'use strict';
+  var H = '99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e';                 /* SHA-256 ของ "tm1|" + รหัสผ่าน */
+  var K = 'tm_unlock_v1';
+  var state = { on: false };
+  try { state.on = sessionStorage.getItem(K) === H; } catch (_) {}
+
+  /* SHA-256 สำรอง สำหรับบริบทที่ไม่มี crypto.subtle (เช่นเปิดไฟล์ตรง ๆ) */
+  function sha256js(msg) {
+    var utf = unescape(encodeURIComponent(msg)), l = utf.length, w = [], i, j;
+    var k = [], p = [], isP = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (i = 2; k.length < 64; i++) if (isP(i)) { k.push((Math.pow(i, 1 / 3) * 4294967296) | 0); p.push((Math.pow(i, 1 / 2) * 4294967296) | 0); }
+    var h = p.slice(0, 8);
+    utf += '\x80'; while (utf.length % 64 - 56) utf += '\x00';
+    for (i = 0; i < utf.length; i++) { j = utf.charCodeAt(i); w[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    w[w.length] = (l * 8 / 4294967296) | 0; w[w.length] = (l * 8) | 0;
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    for (j = 0; j < w.length;) {
+      var x = w.slice(j, j += 16), o = h.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var x15 = x[i - 15], x2 = x[i - 2];
+        if (i >= 16) x[i] = (x[i - 16] + (rr(x15, 7) ^ rr(x15, 18) ^ (x15 >>> 3)) + x[i - 7] + (rr(x2, 17) ^ rr(x2, 19) ^ (x2 >>> 10))) | 0;
+        var a = o[0], e = o[4];
+        var t1 = (o[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & o[5]) ^ (~e & o[6])) + k[i] + x[i]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & o[1]) ^ (a & o[2]) ^ (o[1] & o[2]))) | 0;
+        o = [(t1 + t2) | 0, a, o[1], o[2], (o[3] + t1) | 0, e, o[5], o[6]];
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
+  }
+  function sha256(s) {
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(sha256js(s));
+  }
+
+  function apply() {
+    document.documentElement.classList.toggle('tm-on', state.on);
+    try { window.dispatchEvent(new CustomEvent('teachermode', { detail: { on: state.on } })); } catch (_) {}
+    paintBtn();
+  }
+
+  window.TeacherMode = {
+    on: function () { return state.on; },
+    unlock: function (pw) {
+      return sha256('tm1|' + String(pw || '')).then(function (hx) {
+        if (hx !== H) return false;
+        state.on = true; try { sessionStorage.setItem(K, H); } catch (_) {}
+        apply(); return true;
+      });
+    },
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+  };
+
+  /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
+  var btn, dlg;
+  function css() {
+    var st = document.createElement('style');
+    st.textContent =
+      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
+      'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
+      '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
+      '.tm-dlg.open{display:flex}.tm-card{width:min(92vw,340px);background:#fff;color:#1d2433;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);font:16px/1.5 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif}' +
+      '.tm-card h2{margin:0 0 6px;font-size:1.1rem}.tm-card p{margin:0 0 12px;color:#4a5570;font-size:.9rem}' +
+      '.tm-card input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #b7c0d6;border-radius:12px;font:inherit}' +
+      '.tm-row{display:flex;gap:8px;margin-top:12px}.tm-row button{flex:1;min-height:44px;border-radius:999px;border:1px solid #b7c0d6;background:#fff;font:600 15px inherit;cursor:pointer;color:#1d2433}' +
+      '.tm-row button.go{background:#1769e0;border-color:#1769e0;color:#fff}.tm-msg{min-height:1.4em;margin-top:8px;color:#b63f43;font-size:.9rem}';
+    document.head.appendChild(st);
+  }
+  function paintBtn() {
+    if (!btn) return;
+    btn.textContent = state.on ? '🔓 โหมดครู (กดเพื่อออก)' : '🔒 ครู';
+    btn.setAttribute('aria-label', state.on ? 'ออกจากโหมดครู' : 'เข้าโหมดครู ใส่รหัสผ่าน');
+  }
+  function openDlg() {
+    if (state.on) { window.TeacherMode.lock(); return; }
+    dlg.classList.add('open'); var i = dlg.querySelector('input'); i.value = ''; dlg.querySelector('.tm-msg').textContent = ''; setTimeout(function () { i.focus(); }, 30);
+  }
+  function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
+  function build() {
+    css();
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
+    dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
+    dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
+      '<input type="password" autocomplete="off" aria-label="รหัสผ่านครู"><div class="tm-msg" aria-live="polite"></div>' +
+      '<div class="tm-row"><button type="button" class="cancel">ยกเลิก</button><button type="button" class="go">ตกลง</button></div></div>';
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var inp = dlg.querySelector('input'), msg = dlg.querySelector('.tm-msg');
+    function submit() {
+      window.TeacherMode.unlock(inp.value).then(function (ok) {
+        if (ok) closeDlg(); else { msg.textContent = 'รหัสผ่านไม่ถูกต้อง'; inp.select(); }
+      });
+    }
+    dlg.querySelector('.go').addEventListener('click', submit);
+    dlg.querySelector('.cancel').addEventListener('click', closeDlg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
+    apply();
+  }
+  if (state.on) document.documentElement.classList.add('tm-on');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+<!-- tm:end -->
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d6b82;--line:#e8e1cf;--soft:#fcf7ea;--acc:#8a6400;--acc2:#f8efd5;--ok:#157a55;--bad:#b63f43;--acc3:#b8860b;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Thonburi","Sarabun",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -394,24 +521,28 @@ function quizHTML(act){
   return'<div class="box" id="quiz-'+qid(act)+'"><h3>แบบทดสอบสั้น (ข้อละ 1 คะแนน)</h3>'+QUIZ[act].map((q,i)=>'<fieldset class="q exf" data-i="'+i+'"><legend>'+(i+1)+'. '+q.q+'</legend>'+q.o.map((o,j)=>'<label class="opt"><input type="radio" name="q'+qid(act)+'_'+i+'" value="'+j+'"><span>'+o+'</span></label>').join('')+'<div class="why hide"></div></fieldset>').join('')+
   '<div class="btns"><button class="btn" type="button" data-act="check">ตรวจคำตอบ</button><button class="btn alt" type="button" data-act="retry">ทำใหม่</button></div><div class="res" aria-live="polite"></div></div>';
 }
+const isT=()=>!!(window.TeacherMode&&TeacherMode.on());
 function wireQuiz(act){
   const root=$('#quiz-'+qid(act));if(!root)return;const qs=QUIZ[act];
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     $$('.q',root).forEach((el,i)=>{
       const sel=el.querySelector('input:checked'),why=$('.why',el);
-      if(sel){answered++;if(+sel.value===qs[i].a)got++;}
-      why.classList.remove('hide');why.innerHTML=(sel&&+sel.value===qs[i].a?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;
+      const ok=!!sel&&+sel.value===qs[i].a;
+      if(sel){answered++;if(ok)got++;else wrong.push(i+1);}
+      /* เฉลยและคำอธิบายแสดงเฉพาะโหมดครู */
+      if(isT()){why.classList.remove('hide');why.innerHTML=(ok?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;}
+      else{why.classList.add('hide');why.innerHTML='';}
     });
-    const r=$('.res',root);
-    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)';}
-    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน';}
+    const r=$('.res',root),wr=wrong.length?' · ข้อที่ยังไม่ถูก: '+wrong.join(', '):'';
+    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)'+wr;}
+    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน'+wr;}
     ls(QNAME[act],got,qs.length);
     if(answered===qs.length)markDone(act);
   };
   $('[data-act=retry]',root).onclick=()=>{$$('input',root).forEach(i=>i.checked=false);$$('.why',root).forEach(w=>w.classList.add('hide'));$('.res',root).textContent='';};
 }
-function written(id,label,ans){return'<div class="q"><label class="lbl" for="'+id+'">'+label+'</label><textarea id="'+id+'" placeholder="พิมพ์คำตอบของคุณ"></textarea>'+(ans?'<details class="rd-q"><summary>ดูแนวคำตอบ</summary><p>'+ans+'</p></details>':'')+'</div>';}
+function written(id,label,ans){return'<div class="q"><label class="lbl" for="'+id+'">'+label+'</label><textarea id="'+id+'" placeholder="พิมพ์คำตอบของคุณ"></textarea>'+(ans?'<details class="rd-q tm-only"><summary>ดูแนวคำตอบ</summary><p>'+ans+'</p></details>':'')+'</div>';}
 
 /* ======================= ตัวสร้างพอลิเมอร์ ======================= */
 /* mon: [ชื่อไทย, สูตรโมเลกุล, ชื่อสั้นในรูป, สูตรโครงสร้างย่อ]  loss: โมเลกุลเล็กที่หลุด */
@@ -520,13 +651,13 @@ function wirePm(){
   const gd={};
   $$('#guess .q').forEach(q=>{const i=+q.dataset.i;$$('button',q).forEach(b=>b.onclick=()=>{gd[i]=+b.dataset.v===GUESS[i].a;
     $$('button',q).forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
-    const w=$('.why',q);w.classList.remove('hide');w.innerHTML=(gd[i]?'<b class="ok-t">ถูกต้อง</b> · ':'<b class="bad-t">ยังไม่ถูก</b> เฉลย: '+GT[GUESS[i].a]+' · ')+GUESS[i].n;
+    const w=$('.why',q);w.classList.remove('hide');w.innerHTML=isT()?(gd[i]?'<b class="ok-t">ถูกต้อง</b> · ':'<b class="bad-t">ยังไม่ถูก</b> เฉลย: '+GT[GUESS[i].a]+' · ')+GUESS[i].n:(gd[i]?'<b class="ok-t">ถูกต้อง</b>':'<b class="bad-t">ยังไม่ถูก</b>');
     const got=Object.values(gd).filter(Boolean).length,r=$('#guessRes');r.className='res '+(Object.keys(gd).length===GUESS.length?'ok':'');r.textContent='ตอบแล้ว '+Object.keys(gd).length+'/'+GUESS.length+' · ถูก '+got;
     ls('เสริม ทายประเภทปฏิกิริยา',got,GUESS.length);});});
   $('#natChk').onclick=()=>{let got=0,ans=0;
     NAT.forEach((r,i)=>{const a=$('#nm'+i).value,b=$('#nt'+i).value;if(a!==''&&b!=='')ans++;if(a!==''&&+a===r.m)got++;if(b!==''&&+b===r.t)got++;});
     const r=$('#natRes');r.className='res '+(ans===NAT.length?'ok':'bad');
-    r.textContent='ได้ '+got+' / '+(NAT.length*2)+' คะแนน'+(ans<NAT.length?' (ยังเลือกไม่ครบทุกแถว)':'')+' · เฉลย: โปรตีน→กรดแอมิโน, พอลิแซ็กคาไรด์→กลูโคส, กรดนิวคลีอิก→นิวคลีโอไทด์ (ทั้งสามแบบควบแน่น) และยางธรรมชาติ→ไอโซพรีน (แบบเติม)';
+    r.textContent='ได้ '+got+' / '+(NAT.length*2)+' คะแนน'+(ans<NAT.length?' (ยังเลือกไม่ครบทุกแถว)':'')+(isT()?' · เฉลย: โปรตีน→กรดแอมิโน, พอลิแซ็กคาไรด์→กลูโคส, กรดนิวคลีอิก→นิวคลีโอไทด์ (ทั้งสามแบบควบแน่น) และยางธรรมชาติ→ไอโซพรีน (แบบเติม)':'');
     ls('เสริม จับคู่พอลิเมอร์ธรรมชาติ',got,NAT.length*2);};
   wireQuiz('pm');
 }
@@ -723,7 +854,7 @@ function resHTML(c){
    ${c.fields.map((f,i)=>`<div class="q"><label class="lbl" for="r_${i}">${f}</label><textarea id="r_${i}" data-ri="${i}" placeholder="พิมพ์คำตอบของคุณ"></textarea></div>`).join('')}
    <div class="res" id="rState" aria-live="polite"></div></div>
   <div class="box"><h3>รายการตรวจการนำเสนอ (ติ๊กเพื่อทบทวนตัวเอง)</h3>${c.check.map((t,i)=>`<label class="opt"><input type="checkbox" data-ck="${i}"><span>${t}</span></label>`).join('')}</div>
-  <details class="rd-q"><summary>ดูตัวอย่างผลการสืบค้นในคู่มือครู (เปิดหลังเขียนของตัวเองแล้ว)</summary>${c.sample}</details>`;
+  <details class="rd-q tm-only"><summary>ดูตัวอย่างผลการสืบค้นในคู่มือครู (เปิดหลังเขียนของตัวเองแล้ว)</summary>${c.sample}</details>`;
 }
 function resWire(c){
   const KEYR='chemistry-m6-'+c.ch+'-research-v1';let d={};try{d=JSON.parse(localStorage.getItem(KEYR)||'{}')||{};}catch(_){}
@@ -809,7 +940,7 @@ function exField(i,p,j){
 }
 function actEx(){
   let prev='',n=0;
-  return `<h2>แบบฝึกหัดท้ายบท 13 และแบบฝึกหัดในบท</h2><p class="sub">เรียงตามคู่มือครู หน้า 109–142 · ช่องเลือกตรวจอัตโนมัติ ช่องเขียน (โครงสร้าง) ส่งให้ครูตรวจ และแสดงแนวคำตอบหลังกดตรวจ · โครงสร้างที่เฉลยในรูป ผู้จัดทำหน้าสรุปเป็นสูตรตัวอักษร ตรวจเทียบรูปในคู่มือเสมอ</p>`+
+  return `<h2>แบบฝึกหัดท้ายบท 13 และแบบฝึกหัดในบท</h2><p class="sub">เรียงตามคู่มือครู หน้า 109–142 · ช่องเลือกตรวจอัตโนมัติ ช่องเขียน (โครงสร้าง) ส่งให้ครูตรวจ (เฉลยแสดงเฉพาะโหมดครู) · โครงสร้างที่เฉลยในรูป ผู้จัดทำหน้าสรุปเป็นสูตรตัวอักษร ตรวจเทียบรูปในคู่มือเสมอ</p>`+
   EX.map((q,i)=>{let h='';if(q.g!==prev){prev=q.g;n=0;h=`<h3 style="margin:1.4rem 0 .2rem">${GN[q.g]}</h3>`;}n++;
     return h+`<div class="q"><p>ข้อ ${n}. ${q.t}</p>${q.p.map((p,j)=>exField(i,p,j)).join('')}<div class="why hide" id="exw_${i}"><b>แนวคำตอบ:</b> ${q.s}</div></div>`;}).join('')+
   `<div class="btns"><button class="btn" type="button" id="exChk">ตรวจคำตอบทั้งหมด</button><button class="btn alt" type="button" id="exClr">ล้างคำตอบ</button></div><div class="res" id="exRes" aria-live="polite"></div>`;
@@ -823,7 +954,7 @@ function wireEx(){
       per[g].max++;if(has){answered++;per[g].ans++;}if(ok){got++;per[g].got++;}
       mk.className='mk '+(!has?'':ok?'okc':'badc');mk.textContent=!has?'':ok?'✓ ถูกต้อง':'✗ ยังไม่ถูก';
     });
-    $$('[id^=exw_]').forEach(w=>w.classList.remove('hide'));
+    $$('[id^=exw_]').forEach(w=>w.classList.toggle('hide',!isT()));
     const r=$('#exRes');r.className='res '+(answered<auto.length?'bad':'ok');
     r.textContent='ได้ '+got+' / '+auto.length+' คะแนน ('+Object.keys(GN).map(g=>GL[g]+' '+per[g].got+'/'+per[g].max).join(' · ')+')'+(answered<auto.length?' · ตอบแล้ว '+answered+' จาก '+auto.length+' ช่อง ช่องที่ว่างนับเป็นไม่ถูก':'');
     Object.keys(GN).forEach(g=>ls(GL[g],per[g].got,per[g].max));

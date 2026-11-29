@@ -162,6 +162,133 @@
 
 </script>
 <!-- ls:end -->
+<!-- tm:start -->
+<script>
+/* โหมดครู: ซ่อนเฉลยจากนักเรียน ปลดล็อกด้วยรหัสของครู
+ * ฝังในทุกหน้าโดย tools/inject_site_meta.py (อย่าแก้ในหน้าโดยตรง ให้แก้ที่ไฟล์นี้แล้วรันตัวฝังใหม่)
+ *
+ * ข้อจำกัดที่ต้องรู้: เว็บนี้เป็นไฟล์สถิตบน GitHub Pages รหัสผ่านจึงตรวจในเบราว์เซอร์เท่านั้น
+ * ช่วยกันนักเรียนกดตรวจแล้วเห็นเฉลยโดยไม่ตั้งใจ แต่ไม่ใช่ความลับจริง เพราะเฉลยยังอยู่ในโค้ดของหน้า
+ * (ดู "ดูต้นฉบับหน้าเว็บ" ได้) การซ่อนเฉลยจริงต้องย้ายการตรวจไปไว้ฝั่งเซิร์ฟเวอร์ (เช่น Apps Script)
+ *
+ * วิธีใช้ในโค้ดของหน้า:
+ *   TeacherMode.on()                       -> true เมื่อปลดล็อกแล้ว
+ *   window.addEventListener('teachermode', e => { e.detail.on })   เมื่อสถานะเปลี่ยน
+ *   CSS: .tm-only แสดงเฉพาะครู,  .tm-hide ซ่อนเมื่อเป็นครู
+ */
+(function () {
+  'use strict';
+  var H = '99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e';                 /* SHA-256 ของ "tm1|" + รหัสผ่าน */
+  var K = 'tm_unlock_v1';
+  var state = { on: false };
+  try { state.on = sessionStorage.getItem(K) === H; } catch (_) {}
+
+  /* SHA-256 สำรอง สำหรับบริบทที่ไม่มี crypto.subtle (เช่นเปิดไฟล์ตรง ๆ) */
+  function sha256js(msg) {
+    var utf = unescape(encodeURIComponent(msg)), l = utf.length, w = [], i, j;
+    var k = [], p = [], isP = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (i = 2; k.length < 64; i++) if (isP(i)) { k.push((Math.pow(i, 1 / 3) * 4294967296) | 0); p.push((Math.pow(i, 1 / 2) * 4294967296) | 0); }
+    var h = p.slice(0, 8);
+    utf += '\x80'; while (utf.length % 64 - 56) utf += '\x00';
+    for (i = 0; i < utf.length; i++) { j = utf.charCodeAt(i); w[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    w[w.length] = (l * 8 / 4294967296) | 0; w[w.length] = (l * 8) | 0;
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    for (j = 0; j < w.length;) {
+      var x = w.slice(j, j += 16), o = h.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var x15 = x[i - 15], x2 = x[i - 2];
+        if (i >= 16) x[i] = (x[i - 16] + (rr(x15, 7) ^ rr(x15, 18) ^ (x15 >>> 3)) + x[i - 7] + (rr(x2, 17) ^ rr(x2, 19) ^ (x2 >>> 10))) | 0;
+        var a = o[0], e = o[4];
+        var t1 = (o[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & o[5]) ^ (~e & o[6])) + k[i] + x[i]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & o[1]) ^ (a & o[2]) ^ (o[1] & o[2]))) | 0;
+        o = [(t1 + t2) | 0, a, o[1], o[2], (o[3] + t1) | 0, e, o[5], o[6]];
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
+  }
+  function sha256(s) {
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(sha256js(s));
+  }
+
+  function apply() {
+    document.documentElement.classList.toggle('tm-on', state.on);
+    try { window.dispatchEvent(new CustomEvent('teachermode', { detail: { on: state.on } })); } catch (_) {}
+    paintBtn();
+  }
+
+  window.TeacherMode = {
+    on: function () { return state.on; },
+    unlock: function (pw) {
+      return sha256('tm1|' + String(pw || '')).then(function (hx) {
+        if (hx !== H) return false;
+        state.on = true; try { sessionStorage.setItem(K, H); } catch (_) {}
+        apply(); return true;
+      });
+    },
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+  };
+
+  /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
+  var btn, dlg;
+  function css() {
+    var st = document.createElement('style');
+    st.textContent =
+      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
+      'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
+      '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
+      '.tm-dlg.open{display:flex}.tm-card{width:min(92vw,340px);background:#fff;color:#1d2433;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);font:16px/1.5 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif}' +
+      '.tm-card h2{margin:0 0 6px;font-size:1.1rem}.tm-card p{margin:0 0 12px;color:#4a5570;font-size:.9rem}' +
+      '.tm-card input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #b7c0d6;border-radius:12px;font:inherit}' +
+      '.tm-row{display:flex;gap:8px;margin-top:12px}.tm-row button{flex:1;min-height:44px;border-radius:999px;border:1px solid #b7c0d6;background:#fff;font:600 15px inherit;cursor:pointer;color:#1d2433}' +
+      '.tm-row button.go{background:#1769e0;border-color:#1769e0;color:#fff}.tm-msg{min-height:1.4em;margin-top:8px;color:#b63f43;font-size:.9rem}';
+    document.head.appendChild(st);
+  }
+  function paintBtn() {
+    if (!btn) return;
+    btn.textContent = state.on ? '🔓 โหมดครู (กดเพื่อออก)' : '🔒 ครู';
+    btn.setAttribute('aria-label', state.on ? 'ออกจากโหมดครู' : 'เข้าโหมดครู ใส่รหัสผ่าน');
+  }
+  function openDlg() {
+    if (state.on) { window.TeacherMode.lock(); return; }
+    dlg.classList.add('open'); var i = dlg.querySelector('input'); i.value = ''; dlg.querySelector('.tm-msg').textContent = ''; setTimeout(function () { i.focus(); }, 30);
+  }
+  function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
+  function build() {
+    css();
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
+    dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
+    dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
+      '<input type="password" autocomplete="off" aria-label="รหัสผ่านครู"><div class="tm-msg" aria-live="polite"></div>' +
+      '<div class="tm-row"><button type="button" class="cancel">ยกเลิก</button><button type="button" class="go">ตกลง</button></div></div>';
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var inp = dlg.querySelector('input'), msg = dlg.querySelector('.tm-msg');
+    function submit() {
+      window.TeacherMode.unlock(inp.value).then(function (ok) {
+        if (ok) closeDlg(); else { msg.textContent = 'รหัสผ่านไม่ถูกต้อง'; inp.select(); }
+      });
+    }
+    dlg.querySelector('.go').addEventListener('click', submit);
+    dlg.querySelector('.cancel').addEventListener('click', closeDlg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
+    apply();
+  }
+  if (state.on) document.documentElement.classList.add('tm-on');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+<!-- tm:end -->
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#566680;--line:#d4e2f1;--soft:#f0f6fc;--acc:#2b6cb0;--acc2:#e6f0fa;--ok:#157a55;--bad:#b63f43;--acc3:#7fb0e0;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Thonburi","Sarabun",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -402,6 +529,9 @@ const volOf=(L,pct)=>L*pct/100;   /* ปริมาตรแก๊ส = ปร�
 
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 function ls(name,got,max){try{window.LabScore&&window.LabScore.set(name,got,max);}catch(_){}}
+/* โหมดครู: นักเรียนไม่เห็นเฉลย/คำอธิบายเฉลย เห็นแค่จำนวนที่ถูกและข้อที่ตอบแล้วยังไม่ถูก */
+const TM=()=>!!(window.TeacherMode&&TeacherMode.on());
+const wrongT=(a,l)=>a.length?' · '+(l||'ข้อ')+'ที่ยังไม่ถูก: '+a.join(', '):'';
 const REDUCE=(()=>{try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(_){return false;}})();
 const fmt=(x,d)=>{const v=Number(x);return Number.isFinite(v)?String(+v.toFixed(d==null?2:d)):'–';};
 const plain=h=>String(h).replace(/<[^>]+>/g,'');
@@ -466,15 +596,17 @@ function quizHTML(act,title){
 function wireQuiz(act,gate){
   const root=$('#quiz-'+qid(act));if(!root)return;const qs=QUIZ[act];
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     $$('.q',root).forEach((el,i)=>{
       const sel=el.querySelector('input:checked'),why=$('.why',el);
-      if(sel){answered++;if(+sel.value===qs[i].a)got++;}
-      why.classList.remove('hide');why.innerHTML=(sel&&+sel.value===qs[i].a?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;
+      const ok=!!sel&&+sel.value===qs[i].a;
+      if(sel){answered++;if(ok)got++;else wrong.push((qs[i].n||String(i+1)).replace(/^ข้อ\s*/,'').replace(/\.$/,''));}
+      if(TM()){why.classList.remove('hide');why.innerHTML=(ok?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;}
+      else{why.classList.add('hide');why.innerHTML='';}
     });
-    const r=$('.res',root);
-    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)';}
-    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน';}
+    const r=$('.res',root),wr=wrongT(wrong);
+    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)'+wr;}
+    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน'+wr;}
     ls(QNAME[act],got,qs.length);
     if(answered===qs.length&&gate){st.q[act]=true;save();tryDone(act);}
   };
@@ -487,12 +619,13 @@ function numHTML(id,title,items){
 function wireNum(id,items){
   const root=$('#num-'+id);if(!root)return;
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     items.forEach((it,i)=>{const el=$('#n_'+id+'_'+i,root),why=$('.why',el.parentNode);const raw=el.value.trim(),v=parseFloat(raw),ok=raw!==''&&Number.isFinite(v)&&Math.abs(v-it.a)<=(it.tol||0.001);
-      if(raw!=='')answered++;if(ok)got++;
-      why.classList.remove('hide');why.textContent=(ok?'ถูกต้อง · ':'เฉลย: '+it.a+' '+(it.u||'')+' · ')+it.w;});
+      if(raw!=='')answered++;if(ok)got++;else if(raw!=='')wrong.push(i+1);
+      if(TM()){why.classList.remove('hide');why.textContent=(ok?'ถูกต้อง · ':'เฉลย: '+it.a+' '+(it.u||'')+' · ')+it.w;}
+      else{why.classList.add('hide');why.textContent='';}});
     const r=$('.res',root);r.className='res '+(answered<items.length?'bad':'ok');
-    r.textContent=(answered<items.length?'ยังกรอกไม่ครบ ('+answered+'/'+items.length+') ':'')+'ได้ '+got+' / '+items.length+' คะแนน';
+    r.textContent=(answered<items.length?'ยังกรอกไม่ครบ ('+answered+'/'+items.length+') ':'')+'ได้ '+got+' / '+items.length+' คะแนน'+wrongT(wrong);
     ls(QNAME[id],got,items.length);
   };
   $('[data-act=retry]',root).onclick=()=>{$$('input',root).forEach(i=>i.value='');$$('.why',root).forEach(w=>w.classList.add('hide'));$('.res',root).textContent='';};
@@ -504,9 +637,12 @@ function numTHTML(id,title,heads,rows,note){
 function wireNumT(id,heads,rows){
   const root=$('#nt-'+id);if(!root)return;const max=rows.reduce((s,r)=>s+r.a.length,0);
   $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;const bad=[];
-    rows.forEach((r,i)=>{let rowOk=true;r.a.forEach((a,j)=>{const el=$('input[data-i="'+i+'"][data-j="'+j+'"]',root),raw=el.value.trim();if(raw!=='')ans++;const ok=raw!==''&&(typeof a==='string'?raw===a:Math.abs(parseFloat(raw)-a)<0.001);if(ok)got++;else rowOk=false;});if(!rowOk)bad.push(plain(r.l)+' → '+r.a.join(' · ')+' ('+heads.slice(1).join(' · ')+')');});
-    const w=$('.why',root);w.classList.remove('hide');w.innerHTML=bad.length?'<b>แถวที่ยังไม่ถูกทุกช่อง (เฉลย):</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul>':'ถูกทุกช่อง';
-    const r=$('.res',root);r.className='res '+(ans<max?'bad':'ok');r.textContent=(ans<max?'ยังกรอกไม่ครบ ('+ans+'/'+max+' ช่อง) ':'')+'ได้ '+got+' / '+max+' คะแนน';ls(QNAME[id],got,max);};
+    const wr=[];
+    rows.forEach((r,i)=>{let rowOk=true,any=false;r.a.forEach((a,j)=>{const el=$('input[data-i="'+i+'"][data-j="'+j+'"]',root),raw=el.value.trim();if(raw!==''){ans++;any=true;}const ok=raw!==''&&(typeof a==='string'?raw===a:Math.abs(parseFloat(raw)-a)<0.001);if(ok)got++;else rowOk=false;});if(!rowOk){bad.push(plain(r.l)+' → '+r.a.join(' · ')+' ('+heads.slice(1).join(' · ')+')');if(any)wr.push(i+1);}});
+    const w=$('.why',root);
+    if(TM()){w.classList.remove('hide');w.innerHTML=bad.length?'<b>แถวที่ยังไม่ถูกทุกช่อง (เฉลย):</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul>':'ถูกทุกช่อง';}
+    else{w.classList.add('hide');w.innerHTML='';}
+    const r=$('.res',root);r.className='res '+(ans<max?'bad':'ok');r.textContent=(ans<max?'ยังกรอกไม่ครบ ('+ans+'/'+max+' ช่อง) ':'')+'ได้ '+got+' / '+max+' คะแนน'+wrongT(wr,'แถว');ls(QNAME[id],got,max);};
   $('[data-act=retry]',root).onclick=()=>{$$('input',root).forEach(i=>i.value='');$('.why',root).classList.add('hide');$('.res',root).textContent='';};
 }
 /* ตารางเลือกคำตอบ (แถวละ 1 คะแนน ถูกเมื่อทุกช่องของแถวถูก) */
@@ -516,9 +652,12 @@ function selHTML(id,title,heads,rows,note){
 function wireSel(id,rows){
   const root=$('#sel-'+id);if(!root)return;
   $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;const bad=[];
-    rows.forEach((r,i)=>{let all=true,rowOk=true;r.s.forEach((s,j)=>{const v=$('select[data-i="'+i+'"][data-j="'+j+'"]',root).value;if(v==='')all=false;if(v===''||+v!==s.a)rowOk=false;});if(all)ans++;if(rowOk)got++;else bad.push(plain(r.l)+' → '+r.s.map(s=>plain(s.o[s.a])).join(' · '));});
-    const w=$('.why',root);w.classList.remove('hide');w.innerHTML=bad.length?'<b>แถวที่ยังไม่ถูก (เฉลย):</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul>':'ถูกทุกแถว';
-    const r=$('.res',root);r.className='res '+(ans<rows.length?'bad':'ok');r.textContent=(ans<rows.length?'ยังเลือกไม่ครบ ('+ans+'/'+rows.length+' แถว) ':'')+'ได้ '+got+' / '+rows.length+' คะแนน';ls(QNAME[id],got,rows.length);};
+    const wr=[];
+    rows.forEach((r,i)=>{let all=true,rowOk=true,any=false;r.s.forEach((s,j)=>{const v=$('select[data-i="'+i+'"][data-j="'+j+'"]',root).value;if(v==='')all=false;else any=true;if(v===''||+v!==s.a)rowOk=false;});if(all)ans++;if(rowOk)got++;else{bad.push(plain(r.l)+' → '+r.s.map(s=>plain(s.o[s.a])).join(' · '));if(any)wr.push(i+1);}});
+    const w=$('.why',root);
+    if(TM()){w.classList.remove('hide');w.innerHTML=bad.length?'<b>แถวที่ยังไม่ถูก (เฉลย):</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul>':'ถูกทุกแถว';}
+    else{w.classList.add('hide');w.innerHTML='';}
+    const r=$('.res',root);r.className='res '+(ans<rows.length?'bad':'ok');r.textContent=(ans<rows.length?'ยังเลือกไม่ครบ ('+ans+'/'+rows.length+' แถว) ':'')+'ได้ '+got+' / '+rows.length+' คะแนน'+wrongT(wr,'แถว');ls(QNAME[id],got,rows.length);};
   $('[data-act=retry]',root).onclick=()=>{$$('select',root).forEach(s=>s.value='');$('.why',root).classList.add('hide');$('.res',root).textContent='';};
 }
 const TF=['ถูกต้อง','ไม่ถูกต้อง'];
@@ -559,7 +698,7 @@ x12a:[
 xe7:[
  {q:'ธาตุสมมติ D ไอโซโทปแรกคือ <span class="nuc"><span class="nn"><span>2</span><span>1</span></span>D</span> มีกี่นิวตรอน',a:1,w:'เลขมวล 2 − เลขอะตอม 1 = 1'},
  {q:'ไอโซโทปที่สองมีนิวตรอนเป็น 2 เท่าของไอโซโทปแรก จึงมีกี่นิวตรอน',a:2,w:'1 × 2 = 2'},
- {q:'เลขมวลของไอโซโทปที่สองเป็นเท่าใด (ข้อ 7 เฉลยคือ <span class="nuc"><span class="nn"><span>3</span><span>1</span></span>D</span>)',a:3,w:'โปรตอน 1 + นิวตรอน 2 = 3 เฉลยคู่มือครู หน้า 28'}],
+ {q:'เลขมวลของไอโซโทปที่สองเป็นเท่าใด <span class="tm-only">(ข้อ 7 เฉลยคือ <span class="nuc"><span class="nn"><span>3</span><span>1</span></span>D</span>)</span>',a:3,w:'โปรตอน 1 + นิวตรอน 2 = 3 เฉลยคู่มือครู หน้า 28'}],
 xeY:[
  {q:'ข้อ 4 ธาตุสมมติ Y (รูปด้านบน) มีกี่โปรตอน',a:3,w:'เฉลยคู่มือครู หน้า 26: 3 โปรตอน'},
  {q:'ข้อ 4 ธาตุสมมติ Y มีกี่อิเล็กตรอน',a:3,w:'อะตอมเป็นกลาง จึงเท่ากับโปรตอน และในรูปมีอิเล็กตรอนรวม 3 ตัว (วงในสุด 2 ตัว วงนอก 1 ตัว)'},
@@ -589,15 +728,18 @@ function wireX6(){
   const root=$('#mx-xe6');if(!root)return;const c=X6;let max=0;
   c.rows.forEach(r=>c.heads.forEach((h,j)=>{if(!x6given(r,j))max++;}));
   $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;const bad=[];
-    c.rows.forEach((r,i)=>{const miss=[];c.heads.forEach((h,j)=>{if(x6given(r,j))return;
+    const wr=[];
+    c.rows.forEach((r,i)=>{const miss=[];let anyWrong=false;c.heads.forEach((h,j)=>{if(x6given(r,j))return;
       const el=$('[data-i="'+i+'"][data-j="'+j+'"]',root),raw=el.value.trim();if(raw!=='')ans++;
       let ok,txt;
       if(j===0||j===4){const o=j===0?c.nucO.map(q=>nucT(q[0],q[1],q[2])):c.symO,want=j===0?nucT(r.e[0],r.e[1],r.e[2]):r.e[0];ok=raw!==''&&o[+raw]===want;txt=want;}
       else{const want=x6ans(r,j);ok=raw!==''&&Math.abs(parseFloat(raw)-want)<0.001;txt=want;}
-      if(ok)got++;else miss.push(h+' = '+txt);});
+      if(ok)got++;else{miss.push(h+' = '+txt);if(raw!=='')anyWrong=true;}});
+      if(anyWrong)wr.push(i+1);
       if(miss.length)bad.push('แถว '+(i+1)+' ('+nucT(r.e[0],r.e[1],r.e[2])+'): '+miss.join(' · '));});
-    const w=$('.why',root);w.classList.remove('hide');w.innerHTML=bad.length?'<b>ช่องที่ยังไม่ถูก (เฉลยคู่มือครู หน้า 28 ตรวจกับภาพหน้าแล้ว):</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul>':'ถูกทุกช่อง';
-    const r=$('.res',root);r.className='res '+(ans<max?'bad':'ok');r.textContent=(ans<max?'ยังไม่ครบ ('+ans+'/'+max+' ช่อง) ':'')+'ได้ '+got+' / '+max+' คะแนน';ls(QNAME.xe6,got,max);};
+    const w=$('.why',root);
+    if(!TM()){w.classList.add('hide');w.innerHTML='';}else{w.classList.remove('hide');w.innerHTML=bad.length?'<b>ช่องที่ยังไม่ถูก (เฉลยคู่มือครู หน้า 28 ตรวจกับภาพหน้าแล้ว):</b><ul>'+bad.map(b=>'<li>'+b+'</li>').join('')+'</ul>':'ถูกทุกช่อง';}
+    const r=$('.res',root);r.className='res '+(ans<max?'bad':'ok');r.textContent=(ans<max?'ยังไม่ครบ ('+ans+'/'+max+' ช่อง) ':'')+'ได้ '+got+' / '+max+' คะแนน'+wrongT(wr,'แถว');ls(QNAME.xe6,got,max);};
   $('[data-act=retry]',root).onclick=()=>{$$('input',root).forEach(i=>i.value='');$$('select',root).forEach(i=>i.value='');$('.why',root).classList.add('hide');$('.res',root).textContent='';};
 }
 const SEL={
@@ -686,7 +828,7 @@ function readHTML(a){const r=READ[a];if(!r)return'';
   `<div class="rd-skip"><button class="btn alt sm" type="button" id="skipRead">ไปที่กิจกรรม ↓</button></div><div class="rd-div" id="labstart" tabindex="-1"><span>ลงมือทำ</span></div></div>`;}
 /* reading-engine:end */
 function svgWrap(w,h,label,inner){return`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${label}"><rect width="${w}" height="${h}" fill="#fff"/>${inner}</svg>`;}
-function revealHTML(items){return items.map(r=>`<details class="rd-q"><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('');}
+function revealHTML(items){return items.map(r=>`<details class="rd-q tm-only"><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('');}
 
 /* ======================= กิจกรรม 1.1 ======================= */
 function waffleSVG(sel){
@@ -730,13 +872,13 @@ function actLabel(){
   return`<div class="lab"><h3>งานของกิจกรรม 1.1: เติมชื่อองค์ประกอบภายในอะตอม</h3><p class="small">ข้อความกิจกรรมในหนังสือ: จากแบบจำลองอะตอมที่กำหนดให้ จงเติมชื่อองค์ประกอบภายในอะตอมให้สมบูรณ์ (คู่มือครู หน้า 10) ภาพด้านล่างผู้จัดทำหน้าวาดเองตามแนวคิดของโจทย์ ไม่ได้ใช้ภาพต้นฉบับ</p>
   <div class="cols"><div class="fig">${labelSVG()}</div><div>${LAB11.map((r,i)=>`<div class="q"><label class="lbl" for="lb${i}">ป้าย ${r[0]}: ${r[1]}</label><select id="lb${i}" data-i="${i}"><option value="">เลือกชื่ออนุภาค</option><option value="0">โปรตอน</option><option value="1">นิวตรอน</option><option value="2">อิเล็กตรอน</option></select></div>`).join('')}
   <div class="btns"><button class="btn" type="button" id="lbCheck">ตรวจคำตอบ</button><button class="btn alt" type="button" id="lbReset">ทำใหม่</button></div><div class="why hide" id="lbWhy"></div><div class="res" id="lbRes" aria-live="polite"></div></div></div>
-  <p class="small">แนวคิดตามคู่มือ (หน้า 10): โปรตอนมีประจุบวกและนิวตรอนไม่มีประจุ อยู่รวมกันในนิวเคลียส ส่วนอิเล็กตรอนมีประจุลบอยู่รอบนิวเคลียส</p></div>`;}
+  <p class="small tm-only">แนวคิดตามคู่มือ (หน้า 10): โปรตอนมีประจุบวกและนิวตรอนไม่มีประจุ อยู่รวมกันในนิวเคลียส ส่วนอิเล็กตรอนมีประจุลบอยู่รอบนิวเคลียส</p></div>`;}
 function wireLabel(){
   const NM=['โปรตอน','นิวตรอน','อิเล็กตรอน'];
   $('#lbCheck').onclick=()=>{let got=0,ans=0;const bad=[];
-    LAB11.forEach((r,i)=>{const v=$('#lb'+i).value;if(v!=='')ans++;if(v!==''&&+v===r[2])got++;else bad.push('ป้าย '+r[0]+' ('+r[1]+') คือ'+NM[r[2]]);});
-    const w=$('#lbWhy');w.classList.remove('hide');w.innerHTML=bad.length?'<b>เฉลยข้อที่ยังไม่ถูก:</b> '+bad.join(' · '):'ถูกทุกป้าย';
-    const r=$('#lbRes');r.className='res '+(ans<3?'bad':'ok');r.textContent=(ans<3?'ยังเลือกไม่ครบ ('+ans+'/3) ':'')+'ได้ '+got+' / 3 คะแนน';ls(QNAME.lab11,got,3);
+    const wr=[];LAB11.forEach((r,i)=>{const v=$('#lb'+i).value;if(v!=='')ans++;if(v!==''&&+v===r[2])got++;else{bad.push('ป้าย '+r[0]+' ('+r[1]+') คือ'+NM[r[2]]);if(v!=='')wr.push(r[0]);}});
+    const w=$('#lbWhy');if(TM()){w.classList.remove('hide');w.innerHTML=bad.length?'<b>เฉลยข้อที่ยังไม่ถูก:</b> '+bad.join(' · '):'ถูกทุกป้าย';}else{w.classList.add('hide');w.innerHTML='';}
+    const r=$('#lbRes');r.className='res '+(ans<3?'bad':'ok');r.textContent=(ans<3?'ยังเลือกไม่ครบ ('+ans+'/3) ':'')+'ได้ '+got+' / 3 คะแนน'+wrongT(wr,'ป้าย');ls(QNAME.lab11,got,3);
     if(ans===3){st.run['1.1']=true;save();tryDone('1.1');}};
   $('#lbReset').onclick=()=>{$$('select[id^=lb]').forEach(s=>s.value='');$('#lbWhy').classList.add('hide');$('#lbRes').textContent='';};
 }
@@ -968,8 +1110,9 @@ function wireG9(){
     const same=(A,B)=>A.size===B.size&&[...A].every(x=>B.has(x));
     const ok1=same(G[1],a1),ok2=same(G[2],a2),want={C:'2-14',Cr:'4-6',Fe:'4-8'};let ok3=0;for(const s in want)if(G.sym[s]===want[s])ok3++;
     const got=(ok1?1:0)+(ok2?1:0)+ok3,ans=(G[1].size?1:0)+(G[2].size?1:0)+Object.keys(G.sym).length;
-    $('#g9w').classList.remove('hide');$('#g9w').innerHTML='<b>เฉลย:</b> 9.1 ช่องที่ 1, 2 และ 13–18 ของคาบ 4 (หมู่ IA, IIA, IIIA–VIIIA) · 9.2 ช่องที่ 3 ของคาบ 5 (หมู่ IIIB) · 9.3 C คาบ 2 หมู่ IVA, Cr คาบ 4 หมู่ VIB, Fe คาบ 4 หมู่ VIIIB';
-    const r=$('#g9res');r.className='res '+(ans<5?'bad':'ok');r.textContent=(ans<5?'ยังทำไม่ครบ ':'')+'ได้ '+got+' / 5 คะแนน (9.1 = 1, 9.2 = 1, 9.3 = 3 ตำแหน่ง)';ls(QNAME.xe9,got,5);};
+    const wr=[];if(G[1].size&&!ok1)wr.push('9.1');if(G[2].size&&!ok2)wr.push('9.2');for(const s in G.sym)if(G.sym[s]!==want[s])wr.push('9.3 '+s);
+    if(TM()){$('#g9w').classList.remove('hide');$('#g9w').innerHTML='<b>เฉลย:</b> 9.1 ช่องที่ 1, 2 และ 13–18 ของคาบ 4 (หมู่ IA, IIA, IIIA–VIIIA) · 9.2 ช่องที่ 3 ของคาบ 5 (หมู่ IIIB) · 9.3 C คาบ 2 หมู่ IVA, Cr คาบ 4 หมู่ VIB, Fe คาบ 4 หมู่ VIIIB';}else{$('#g9w').classList.add('hide');$('#g9w').innerHTML='';}
+    const r=$('#g9res');r.className='res '+(ans<5?'bad':'ok');r.textContent=(ans<5?'ยังทำไม่ครบ ':'')+'ได้ '+got+' / 5 คะแนน (9.1 = 1, 9.2 = 1, 9.3 = 3 ตำแหน่ง)'+wrongT(wr);ls(QNAME.xe9,got,5);};
   $('#g9r').onclick=()=>{G[1].clear();G[2].clear();G.sym={};paint();$('#g9w').classList.add('hide');$('#g9res').textContent='';};
   paint();
 }

@@ -162,6 +162,133 @@
 
 </script>
 <!-- ls:end -->
+<!-- tm:start -->
+<script>
+/* โหมดครู: ซ่อนเฉลยจากนักเรียน ปลดล็อกด้วยรหัสของครู
+ * ฝังในทุกหน้าโดย tools/inject_site_meta.py (อย่าแก้ในหน้าโดยตรง ให้แก้ที่ไฟล์นี้แล้วรันตัวฝังใหม่)
+ *
+ * ข้อจำกัดที่ต้องรู้: เว็บนี้เป็นไฟล์สถิตบน GitHub Pages รหัสผ่านจึงตรวจในเบราว์เซอร์เท่านั้น
+ * ช่วยกันนักเรียนกดตรวจแล้วเห็นเฉลยโดยไม่ตั้งใจ แต่ไม่ใช่ความลับจริง เพราะเฉลยยังอยู่ในโค้ดของหน้า
+ * (ดู "ดูต้นฉบับหน้าเว็บ" ได้) การซ่อนเฉลยจริงต้องย้ายการตรวจไปไว้ฝั่งเซิร์ฟเวอร์ (เช่น Apps Script)
+ *
+ * วิธีใช้ในโค้ดของหน้า:
+ *   TeacherMode.on()                       -> true เมื่อปลดล็อกแล้ว
+ *   window.addEventListener('teachermode', e => { e.detail.on })   เมื่อสถานะเปลี่ยน
+ *   CSS: .tm-only แสดงเฉพาะครู,  .tm-hide ซ่อนเมื่อเป็นครู
+ */
+(function () {
+  'use strict';
+  var H = '99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e';                 /* SHA-256 ของ "tm1|" + รหัสผ่าน */
+  var K = 'tm_unlock_v1';
+  var state = { on: false };
+  try { state.on = sessionStorage.getItem(K) === H; } catch (_) {}
+
+  /* SHA-256 สำรอง สำหรับบริบทที่ไม่มี crypto.subtle (เช่นเปิดไฟล์ตรง ๆ) */
+  function sha256js(msg) {
+    var utf = unescape(encodeURIComponent(msg)), l = utf.length, w = [], i, j;
+    var k = [], p = [], isP = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (i = 2; k.length < 64; i++) if (isP(i)) { k.push((Math.pow(i, 1 / 3) * 4294967296) | 0); p.push((Math.pow(i, 1 / 2) * 4294967296) | 0); }
+    var h = p.slice(0, 8);
+    utf += '\x80'; while (utf.length % 64 - 56) utf += '\x00';
+    for (i = 0; i < utf.length; i++) { j = utf.charCodeAt(i); w[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    w[w.length] = (l * 8 / 4294967296) | 0; w[w.length] = (l * 8) | 0;
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    for (j = 0; j < w.length;) {
+      var x = w.slice(j, j += 16), o = h.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var x15 = x[i - 15], x2 = x[i - 2];
+        if (i >= 16) x[i] = (x[i - 16] + (rr(x15, 7) ^ rr(x15, 18) ^ (x15 >>> 3)) + x[i - 7] + (rr(x2, 17) ^ rr(x2, 19) ^ (x2 >>> 10))) | 0;
+        var a = o[0], e = o[4];
+        var t1 = (o[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & o[5]) ^ (~e & o[6])) + k[i] + x[i]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & o[1]) ^ (a & o[2]) ^ (o[1] & o[2]))) | 0;
+        o = [(t1 + t2) | 0, a, o[1], o[2], (o[3] + t1) | 0, e, o[5], o[6]];
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
+  }
+  function sha256(s) {
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(sha256js(s));
+  }
+
+  function apply() {
+    document.documentElement.classList.toggle('tm-on', state.on);
+    try { window.dispatchEvent(new CustomEvent('teachermode', { detail: { on: state.on } })); } catch (_) {}
+    paintBtn();
+  }
+
+  window.TeacherMode = {
+    on: function () { return state.on; },
+    unlock: function (pw) {
+      return sha256('tm1|' + String(pw || '')).then(function (hx) {
+        if (hx !== H) return false;
+        state.on = true; try { sessionStorage.setItem(K, H); } catch (_) {}
+        apply(); return true;
+      });
+    },
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+  };
+
+  /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
+  var btn, dlg;
+  function css() {
+    var st = document.createElement('style');
+    st.textContent =
+      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
+      'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
+      '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
+      '.tm-dlg.open{display:flex}.tm-card{width:min(92vw,340px);background:#fff;color:#1d2433;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);font:16px/1.5 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif}' +
+      '.tm-card h2{margin:0 0 6px;font-size:1.1rem}.tm-card p{margin:0 0 12px;color:#4a5570;font-size:.9rem}' +
+      '.tm-card input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #b7c0d6;border-radius:12px;font:inherit}' +
+      '.tm-row{display:flex;gap:8px;margin-top:12px}.tm-row button{flex:1;min-height:44px;border-radius:999px;border:1px solid #b7c0d6;background:#fff;font:600 15px inherit;cursor:pointer;color:#1d2433}' +
+      '.tm-row button.go{background:#1769e0;border-color:#1769e0;color:#fff}.tm-msg{min-height:1.4em;margin-top:8px;color:#b63f43;font-size:.9rem}';
+    document.head.appendChild(st);
+  }
+  function paintBtn() {
+    if (!btn) return;
+    btn.textContent = state.on ? '🔓 โหมดครู (กดเพื่อออก)' : '🔒 ครู';
+    btn.setAttribute('aria-label', state.on ? 'ออกจากโหมดครู' : 'เข้าโหมดครู ใส่รหัสผ่าน');
+  }
+  function openDlg() {
+    if (state.on) { window.TeacherMode.lock(); return; }
+    dlg.classList.add('open'); var i = dlg.querySelector('input'); i.value = ''; dlg.querySelector('.tm-msg').textContent = ''; setTimeout(function () { i.focus(); }, 30);
+  }
+  function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
+  function build() {
+    css();
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
+    dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
+    dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
+      '<input type="password" autocomplete="off" aria-label="รหัสผ่านครู"><div class="tm-msg" aria-live="polite"></div>' +
+      '<div class="tm-row"><button type="button" class="cancel">ยกเลิก</button><button type="button" class="go">ตกลง</button></div></div>';
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var inp = dlg.querySelector('input'), msg = dlg.querySelector('.tm-msg');
+    function submit() {
+      window.TeacherMode.unlock(inp.value).then(function (ok) {
+        if (ok) closeDlg(); else { msg.textContent = 'รหัสผ่านไม่ถูกต้อง'; inp.select(); }
+      });
+    }
+    dlg.querySelector('.go').addEventListener('click', submit);
+    dlg.querySelector('.cancel').addEventListener('click', closeDlg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
+    apply();
+  }
+  if (state.on) document.documentElement.classList.add('tm-on');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+<!-- tm:end -->
 <style>
 :root{color-scheme:light;--ink:#172033;--muted:#5d6b82;--line:#ecdcc6;--soft:#fdf6ec;--acc:#92400e;--acc2:#fdebd3;--ok:#157a55;--bad:#b63f43;--acc3:#d9822b;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Thonburi","Sarabun",system-ui,sans-serif}
 *{box-sizing:border-box}
@@ -385,6 +512,9 @@ a{text-underline-offset:.18em}
 'use strict';
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 function ls(name,got,max){try{window.LabScore&&window.LabScore.set(name,got,max);}catch(_){}}
+/* โหมดครู: นักเรียนไม่เห็นเฉลย/คำอธิบายเฉลย เห็นแค่จำนวนที่ถูกและข้อที่ตอบแล้วยังไม่ถูก */
+const TM=()=>!!(window.TeacherMode&&TeacherMode.on());
+const wrongT=(a,l)=>a.length?' · '+(l||'ข้อ')+'ที่ยังไม่ถูก: '+a.join(', '):'';
 const REDUCE=(()=>{try{return window.matchMedia('(prefers-reduced-motion: reduce)').matches;}catch(_){return false;}})();
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=(x,d)=>{const v=Number(x);return Number.isFinite(v)?String(+v.toFixed(d==null?2:d)):'–';};
@@ -412,15 +542,17 @@ function quizHTML(act,title){
 function wireQuiz(act,gate){
   const root=$('#quiz-'+qid(act));if(!root)return;const qs=QUIZ[act];
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     $$('.q',root).forEach((el,i)=>{
       const sel=el.querySelector('input:checked'),why=$('.why',el);
-      if(sel){answered++;if(+sel.value===qs[i].a)got++;}
-      why.classList.remove('hide');why.innerHTML=(sel&&+sel.value===qs[i].a?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;
+      const ok=!!sel&&+sel.value===qs[i].a;
+      if(sel){answered++;if(ok)got++;else wrong.push((qs[i].n||String(i+1)).replace(/^ข้อ\s*/,'').replace(/\.$/,''));}
+      if(TM()){why.classList.remove('hide');why.innerHTML=(ok?'ถูกต้อง · ':'เฉลย: '+qs[i].o[qs[i].a]+' · ')+qs[i].w;}
+      else{why.classList.add('hide');why.innerHTML='';}
     });
-    const r=$('.res',root);
-    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)';}
-    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน';}
+    const r=$('.res',root),wr=wrongT(wrong);
+    if(answered<qs.length){r.className='res bad';r.textContent='ยังตอบไม่ครบ ('+answered+'/'+qs.length+') ได้ '+got+' / '+qs.length+' คะแนน (ข้อที่ว่างนับเป็นไม่ถูก)'+wr;}
+    else{r.className='res ok';r.textContent='ได้ '+got+' / '+qs.length+' คะแนน'+wr;}
     ls(QNAME[act],got,qs.length);
     if(answered===qs.length&&gate){st.q[act]=true;save();tryDone(act);}
   };
@@ -433,12 +565,13 @@ function numHTML(id,title,items){
 function wireNum(id,items){
   const root=$('#num-'+id);if(!root)return;
   $('[data-act=check]',root).onclick=()=>{
-    let got=0,answered=0;
+    let got=0,answered=0;const wrong=[];
     items.forEach((it,i)=>{const el=$('#n_'+id+'_'+i,root),why=$('.why',el.parentNode);const raw=el.value.trim(),v=parseFloat(raw);
-      if(raw!==''&&Number.isFinite(v)){answered++;if(Math.abs(v-it.a)<=(it.tol||0.001))got++;}
-      why.classList.remove('hide');why.textContent=(raw!==''&&Math.abs(v-it.a)<=(it.tol||0.001)?'ถูกต้อง · ':'เฉลย: '+it.a+' '+(it.u||'')+' · ')+it.w;});
+      if(raw!==''&&Number.isFinite(v)){answered++;if(Math.abs(v-it.a)<=(it.tol||0.001))got++;else wrong.push(i+1);}
+      if(TM()){why.classList.remove('hide');why.textContent=(raw!==''&&Math.abs(v-it.a)<=(it.tol||0.001)?'ถูกต้อง · ':'เฉลย: '+it.a+' '+(it.u||'')+' · ')+it.w;}
+      else{why.classList.add('hide');why.textContent='';}});
     const r=$('.res',root);r.className='res '+(answered<items.length?'bad':'ok');
-    r.textContent=(answered<items.length?'ยังกรอกไม่ครบ ('+answered+'/'+items.length+') ':'')+'ได้ '+got+' / '+items.length+' คะแนน';
+    r.textContent=(answered<items.length?'ยังกรอกไม่ครบ ('+answered+'/'+items.length+') ':'')+'ได้ '+got+' / '+items.length+' คะแนน'+wrongT(wrong);
     ls(QNAME[id],got,items.length);
   };
   $('[data-act=retry]',root).onclick=()=>{$$('input',root).forEach(i=>i.value='');$$('.why',root).forEach(w=>w.classList.add('hide'));$('.res',root).textContent='';};
@@ -453,7 +586,7 @@ const radioGroup=(name,opts)=>`<div class="rg" role="radiogroup" aria-label="${n
 function wireRadio(root,ns,name,cb){ /* radio ผูกกับร่างงาน */
   const els=$$('input[name="'+name+'"]',root),k=ns+'|'+name;
   els.forEach(el=>{el.checked=DR[k]===el.value;el.addEventListener('change',()=>{if(el.checked){DR[k]=el.value;dsave();cb&&cb(el.value);}});});}
-function revealHTML(items){return items.map((r,i)=>`<details class="rd-q"><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('');}
+function revealHTML(items){return items.map((r,i)=>`<details class="rd-q tm-only"><summary>${r[0]}</summary><p>${r[1]}</p></details>`).join('');}
 /* ======================= ฟังก์ชันบริสุทธิ์ ======================= */
 /* วางตัวเลือกที่ถูกไว้ตำแหน่ง pos โดยตัวเลือกอื่นเรียงตามเดิม (สร้างโดย llm-orchestrator แล้วตรวจเอง) */
 function placeCorrect(options,ci,pos){const n=options.length;if(!(ci>=0&&ci<n)||!(pos>=0&&pos<n))throw new Error('bad');const c=options[ci],o=options.filter((_,i)=>i!==ci);return o.slice(0,pos).concat([c],o.slice(pos));}
@@ -632,10 +765,11 @@ function matchHTML(id,title,rows,opts,note){
 }
 function wireMatch(id,rows,opts,done){
   const root=$('#mt-'+id);if(!root)return;
-  $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;
-    rows.forEach((r,i)=>{const el=$('#m_'+id+'_'+i,root),why=$('.why',el.parentNode);const v=el.value;if(v!==''){ans++;if(+v===r.a)got++;}
-      why.classList.remove('hide');why.textContent=(v!==''&&+v===r.a?'ถูกต้อง · ':'เฉลย: '+opts[r.a]+' · ')+r.w;});
-    const res=$('.res',root);res.className='res '+(ans<rows.length?'bad':'ok');res.textContent=(ans<rows.length?'ยังเลือกไม่ครบ ('+ans+'/'+rows.length+') ':'')+'ได้ '+got+' / '+rows.length+' คะแนน';
+  $('[data-act=check]',root).onclick=()=>{let got=0,ans=0;const wrong=[];
+    rows.forEach((r,i)=>{const el=$('#m_'+id+'_'+i,root),why=$('.why',el.parentNode);const v=el.value;if(v!==''){ans++;if(+v===r.a)got++;else wrong.push(i+1);}
+      if(TM()){why.classList.remove('hide');why.textContent=(v!==''&&+v===r.a?'ถูกต้อง · ':'เฉลย: '+opts[r.a]+' · ')+r.w;}
+      else{why.classList.add('hide');why.textContent='';}});
+    const res=$('.res',root);res.className='res '+(ans<rows.length?'bad':'ok');res.textContent=(ans<rows.length?'ยังเลือกไม่ครบ ('+ans+'/'+rows.length+') ':'')+'ได้ '+got+' / '+rows.length+' คะแนน'+wrongT(wrong);
     ls(QNAME[id],got,rows.length);done&&done(got,ans);};
   $('[data-act=retry]',root).onclick=()=>{$$('select',root).forEach(s=>s.value='');$$('.why',root).forEach(w=>w.classList.add('hide'));$('.res',root).textContent='';};
 }
@@ -752,7 +886,7 @@ function act32(){
   return`<h2>กิจกรรม 3.2 สืบค้นข้อมูลสมบัติทางกายภาพของมอนอเมอร์และพอลิเมอร์</h2><p class="sub">คู่มือครู หน้า 74 · หนังสือเรียน หน้า 68 · งานสืบค้น ไม่มีคะแนนอัตโนมัติ (มีแบบทดสอบท้ายแท็บ)</p>
   <div class="box"><h3>โจทย์ (ตามคู่มือ)</h3><p>สืบค้นข้อมูลเพื่อเปรียบเทียบสถานะและจุดหลอมเหลวของมอนอเมอร์กับพอลิเมอร์ที่เกิดจากมอนอเมอร์นั้น อย่างน้อย 3 คู่ แล้วนำมาอภิปรายแลกเปลี่ยนความรู้ร่วมกัน</p></div>
   <div class="lab"><h3>แบบบันทึกผลสืบค้น</h3>${FNOTE}${fieldsHTML(rows)}<div class="res" id="st32" aria-live="polite"></div>${expHTML('p32')}</div>
-  <details class="rd-q" id="d32"><summary>ดูข้อมูลตัวอย่างของคู่มือครู (เปิดหลังสืบค้นเองแล้ว) หน้า 74 พร้อมแผนภาพ</summary>
+  <details class="rd-q tm-only" id="d32"><summary>ดูข้อมูลตัวอย่างของคู่มือครู (เปิดหลังสืบค้นเองแล้ว) หน้า 74 พร้อมแผนภาพ</summary>
   <div class="tw"><table class="wide tbl-sm"><thead><tr><th class="l">พอลิเมอร์</th><th>สถานะ</th><th>จุดหลอมเหลว (°C)</th><th class="l">มอนอเมอร์</th><th>สถานะ</th><th>จุดหลอมเหลว (°C)</th></tr></thead><tbody>${[0,2,4].map(i=>`<tr><td class="l">${PM[i].n}</td><td>${PM[i].st}</td><td>${PM[i].lo}–${PM[i].hi}</td><td class="l">${PM[i+1].n}</td><td>${PM[i+1].st}</td><td>${PM[i+1].lo}</td></tr>`).join('')}</tbody></table></div>
   <div class="lab"><h3>เลื่อนดูอุณหภูมิเทียบกับจุดหลอมเหลว</h3><p class="small">ค่าเริ่มต้น 25 °C เป็นอุณหภูมิห้องโดยประมาณที่ผู้จัดทำหน้าสมมติ ไม่ได้มาจากหนังสือ</p>
   <label class="lbl" for="t32">อุณหภูมิที่เลือก: <b id="t32v">25</b> °C</label><input type="range" id="t32" min="-200" max="280" step="5" value="25" style="width:100%;min-height:44px">

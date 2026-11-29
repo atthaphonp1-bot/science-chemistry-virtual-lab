@@ -174,6 +174,133 @@
 
 </script>
 <!-- ls:end -->
+<!-- tm:start -->
+<script>
+/* โหมดครู: ซ่อนเฉลยจากนักเรียน ปลดล็อกด้วยรหัสของครู
+ * ฝังในทุกหน้าโดย tools/inject_site_meta.py (อย่าแก้ในหน้าโดยตรง ให้แก้ที่ไฟล์นี้แล้วรันตัวฝังใหม่)
+ *
+ * ข้อจำกัดที่ต้องรู้: เว็บนี้เป็นไฟล์สถิตบน GitHub Pages รหัสผ่านจึงตรวจในเบราว์เซอร์เท่านั้น
+ * ช่วยกันนักเรียนกดตรวจแล้วเห็นเฉลยโดยไม่ตั้งใจ แต่ไม่ใช่ความลับจริง เพราะเฉลยยังอยู่ในโค้ดของหน้า
+ * (ดู "ดูต้นฉบับหน้าเว็บ" ได้) การซ่อนเฉลยจริงต้องย้ายการตรวจไปไว้ฝั่งเซิร์ฟเวอร์ (เช่น Apps Script)
+ *
+ * วิธีใช้ในโค้ดของหน้า:
+ *   TeacherMode.on()                       -> true เมื่อปลดล็อกแล้ว
+ *   window.addEventListener('teachermode', e => { e.detail.on })   เมื่อสถานะเปลี่ยน
+ *   CSS: .tm-only แสดงเฉพาะครู,  .tm-hide ซ่อนเมื่อเป็นครู
+ */
+(function () {
+  'use strict';
+  var H = '99f91ae727284c16ca29e2fc16c348d14a59531020b90ebdc89364842f34ee0e';                 /* SHA-256 ของ "tm1|" + รหัสผ่าน */
+  var K = 'tm_unlock_v1';
+  var state = { on: false };
+  try { state.on = sessionStorage.getItem(K) === H; } catch (_) {}
+
+  /* SHA-256 สำรอง สำหรับบริบทที่ไม่มี crypto.subtle (เช่นเปิดไฟล์ตรง ๆ) */
+  function sha256js(msg) {
+    var utf = unescape(encodeURIComponent(msg)), l = utf.length, w = [], i, j;
+    var k = [], p = [], isP = function (n) { for (var d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
+    for (i = 2; k.length < 64; i++) if (isP(i)) { k.push((Math.pow(i, 1 / 3) * 4294967296) | 0); p.push((Math.pow(i, 1 / 2) * 4294967296) | 0); }
+    var h = p.slice(0, 8);
+    utf += '\x80'; while (utf.length % 64 - 56) utf += '\x00';
+    for (i = 0; i < utf.length; i++) { j = utf.charCodeAt(i); w[i >> 2] |= j << ((3 - i) % 4) * 8; }
+    w[w.length] = (l * 8 / 4294967296) | 0; w[w.length] = (l * 8) | 0;
+    var rr = function (v, a) { return (v >>> a) | (v << (32 - a)); };
+    for (j = 0; j < w.length;) {
+      var x = w.slice(j, j += 16), o = h.slice(0, 8);
+      for (i = 0; i < 64; i++) {
+        var x15 = x[i - 15], x2 = x[i - 2];
+        if (i >= 16) x[i] = (x[i - 16] + (rr(x15, 7) ^ rr(x15, 18) ^ (x15 >>> 3)) + x[i - 7] + (rr(x2, 17) ^ rr(x2, 19) ^ (x2 >>> 10))) | 0;
+        var a = o[0], e = o[4];
+        var t1 = (o[7] + (rr(e, 6) ^ rr(e, 11) ^ rr(e, 25)) + ((e & o[5]) ^ (~e & o[6])) + k[i] + x[i]) | 0;
+        var t2 = ((rr(a, 2) ^ rr(a, 13) ^ rr(a, 22)) + ((a & o[1]) ^ (a & o[2]) ^ (o[1] & o[2]))) | 0;
+        o = [(t1 + t2) | 0, a, o[1], o[2], (o[3] + t1) | 0, e, o[5], o[6]];
+      }
+      for (i = 0; i < 8; i++) h[i] = (h[i] + o[i]) | 0;
+    }
+    var out = ''; for (i = 0; i < 8; i++) for (j = 3; j + 1; j--) { var b = (h[i] >> (j * 8)) & 255; out += (b < 16 ? '0' : '') + b.toString(16); }
+    return out;
+  }
+  function sha256(s) {
+    try {
+      if (window.crypto && crypto.subtle && window.TextEncoder) {
+        return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (buf) {
+          return Array.prototype.map.call(new Uint8Array(buf), function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+        });
+      }
+    } catch (_) {}
+    return Promise.resolve(sha256js(s));
+  }
+
+  function apply() {
+    document.documentElement.classList.toggle('tm-on', state.on);
+    try { window.dispatchEvent(new CustomEvent('teachermode', { detail: { on: state.on } })); } catch (_) {}
+    paintBtn();
+  }
+
+  window.TeacherMode = {
+    on: function () { return state.on; },
+    unlock: function (pw) {
+      return sha256('tm1|' + String(pw || '')).then(function (hx) {
+        if (hx !== H) return false;
+        state.on = true; try { sessionStorage.setItem(K, H); } catch (_) {}
+        apply(); return true;
+      });
+    },
+    lock: function () { state.on = false; try { sessionStorage.removeItem(K); } catch (_) {} apply(); }
+  };
+
+  /* ---------- ปุ่มและกล่องใส่รหัส ---------- */
+  var btn, dlg;
+  function css() {
+    var st = document.createElement('style');
+    st.textContent =
+      '.tm-only{display:none!important}html.tm-on .tm-only{display:revert!important}html.tm-on .tm-hide{display:none!important}' +
+      '.tm-btn{position:fixed;left:12px;bottom:12px;z-index:2147482000;min-height:44px;padding:0 14px;border:1px solid rgba(120,130,160,.5);border-radius:999px;background:#fff;color:#334;font:600 14px/1 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif;box-shadow:0 4px 14px rgba(20,30,60,.18);cursor:pointer;opacity:.82}' +
+      'html.tm-on .tm-btn{background:#176553;color:#fff;border-color:#176553;opacity:1}' +
+      '.tm-dlg{position:fixed;inset:0;z-index:2147482500;display:none;align-items:center;justify-content:center;background:rgba(15,25,45,.45);padding:16px}' +
+      '.tm-dlg.open{display:flex}.tm-card{width:min(92vw,340px);background:#fff;color:#1d2433;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.3);font:16px/1.5 -apple-system,BlinkMacSystemFont,Thonburi,Sarabun,system-ui,sans-serif}' +
+      '.tm-card h2{margin:0 0 6px;font-size:1.1rem}.tm-card p{margin:0 0 12px;color:#4a5570;font-size:.9rem}' +
+      '.tm-card input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid #b7c0d6;border-radius:12px;font:inherit}' +
+      '.tm-row{display:flex;gap:8px;margin-top:12px}.tm-row button{flex:1;min-height:44px;border-radius:999px;border:1px solid #b7c0d6;background:#fff;font:600 15px inherit;cursor:pointer;color:#1d2433}' +
+      '.tm-row button.go{background:#1769e0;border-color:#1769e0;color:#fff}.tm-msg{min-height:1.4em;margin-top:8px;color:#b63f43;font-size:.9rem}';
+    document.head.appendChild(st);
+  }
+  function paintBtn() {
+    if (!btn) return;
+    btn.textContent = state.on ? '🔓 โหมดครู (กดเพื่อออก)' : '🔒 ครู';
+    btn.setAttribute('aria-label', state.on ? 'ออกจากโหมดครู' : 'เข้าโหมดครู ใส่รหัสผ่าน');
+  }
+  function openDlg() {
+    if (state.on) { window.TeacherMode.lock(); return; }
+    dlg.classList.add('open'); var i = dlg.querySelector('input'); i.value = ''; dlg.querySelector('.tm-msg').textContent = ''; setTimeout(function () { i.focus(); }, 30);
+  }
+  function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
+  function build() {
+    css();
+    btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
+    dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
+    dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
+      '<input type="password" autocomplete="off" aria-label="รหัสผ่านครู"><div class="tm-msg" aria-live="polite"></div>' +
+      '<div class="tm-row"><button type="button" class="cancel">ยกเลิก</button><button type="button" class="go">ตกลง</button></div></div>';
+    document.body.appendChild(btn); document.body.appendChild(dlg);
+    var inp = dlg.querySelector('input'), msg = dlg.querySelector('.tm-msg');
+    function submit() {
+      window.TeacherMode.unlock(inp.value).then(function (ok) {
+        if (ok) closeDlg(); else { msg.textContent = 'รหัสผ่านไม่ถูกต้อง'; inp.select(); }
+      });
+    }
+    dlg.querySelector('.go').addEventListener('click', submit);
+    dlg.querySelector('.cancel').addEventListener('click', closeDlg);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeDlg(); });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
+    apply();
+  }
+  if (state.on) document.documentElement.classList.add('tm-on');
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
+})();
+</script>
+<!-- tm:end -->
 <style>
 :root{color-scheme:light;--ink:#1d2433;--muted:#66708a;--line:rgba(140,150,180,.25);--orange:#c2410c;--orange2:#ff9a5c;--blue:#1769e0;--ok:#176553;--red:#b63f43;--soft:#fff6ee;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Thonburi","Sarabun",system-ui,sans-serif;--shadow:0 24px 60px rgba(60,50,40,.1),0 2px 8px rgba(60,50,40,.05)}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#fff;color:var(--ink);font:16px/1.7 var(--font);-webkit-font-smoothing:antialiased}
@@ -362,7 +489,7 @@ a{text-underline-offset:.18em}
 </section>
 
 <section class="card" id="qs"><p class="kicker">ส่วนที่ 4 · คำถามท้ายกิจกรรม</p><h2>คำถามท้ายกิจกรรม</h2>
-<p class="pc" style="margin-bottom:12px">หนังสือไม่มีเฉลย แนวคำตอบเรียบเรียงจากเนื้อหาหน้า 76–77 (ข้อ 2 เทียบจากแบบจำลองของคุณเอง ข้อ 4 เป็นข้อสรุปจากแบบจำลองหน้านี้)</p>
+<p class="pc tm-only" style="margin-bottom:12px">หนังสือไม่มีเฉลย แนวคำตอบเรียบเรียงจากเนื้อหาหน้า 76–77 (ข้อ 2 เทียบจากแบบจำลองของคุณเอง ข้อ 4 เป็นข้อสรุปจากแบบจำลองหน้านี้)</p>
 <fieldset><legend>1. การถ่ายโอนความร้อนโดยไม่อาศัยตัวกลางเป็นอย่างไร ตัวอย่างมีอะไรบ้าง</legend>
 <label class="opt"><input type="radio" name="q1" value="a"> ความร้อนเคลื่อนที่ผ่านวัตถุที่สัมผัสกัน เช่น ช้อนโลหะในน้ำร้อน</label>
 <label class="opt"><input type="radio" name="q1" value="b"> สารที่มีพลังงานความร้อนแผ่ความร้อนออกมาเป็นรังสีอินฟราเรด (คลื่นแม่เหล็กไฟฟ้า) เช่น ความร้อนจากดวงอาทิตย์มายังโลก ความร้อนจากกองไฟ</label>
@@ -410,6 +537,11 @@ a{text-underline-offset:.18em}
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id);
+const TM=()=>!!(window.TeacherMode&&window.TeacherMode.on());/* โหมดครู: เฉลย/แนวคำตอบแสดงเฉพาะเมื่อครูปลดล็อก */
+/* กล่องแนวคำตอบ: ดึงข้อความออกจาก DOM ตั้งแต่โหลด คืนข้อความเฉพาะตอนครูปลดล็อก */
+const gate=id=>{const e=$(id),h=e.innerHTML;e.innerHTML='';e.style.display='none';return()=>{if(TM()){e.innerHTML=h;e.style.display='block';}else{e.innerHTML='';e.style.display='none';}};};
+const wl=(a,key)=>a.map((v,i)=>v===key[i]?0:i+1).filter(Boolean);
+const wlt=w=>w.length?` · ข้อที่ยังไม่ถูก: ${w.join(', ')}`:'';
 const KEY='sciM1V2Act57_v1';
 const read=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{};}catch(_){return{};}};
 let S=read();const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(_){}progress();};
@@ -435,7 +567,7 @@ $('discBtn').addEventListener('click',()=>{
   let ok=0;DISC.forEach(d=>{const v=[0,1,2].map(i=>document.querySelector(`input[data-d="${d.id}"][data-i="${i}"]`).checked?1:0);if(v.join()===d.k.join())ok++;});
   S.disc=DISC.map(d=>[0,1,2].map(i=>document.querySelector(`input[data-d="${d.id}"][data-i="${i}"]`).checked?1:0));S.discDone=true;save();window.LabScore&&window.LabScore.set('ตารางจำแนกวิธีถ่ายโอนความร้อน',ok,DISC.length);
   $('discFb').className='fb'+(ok===3?'':' err');
-  $('discFb').textContent=ok===3?'ถูกทั้ง 3 ข้อ':`ถูก ${ok}/3 ข้อ · แนวตอบจากหนังสือ: ดวงอาทิตย์ → โลก = แผ่รังสี (ผ่านสุญญากาศ) · กองไฟ → คน (ภาพ 5.40) = แผ่รังสี (ผ่านอากาศได้) · ย่างอาหาร = พาความร้อน + แผ่รังสี (หน้า 77)`;
+  $('discFb').textContent=ok===3?'ถูกทั้ง 3 ข้อ':!TM()?`ถูก ${ok}/3 ข้อ ลองทบทวนจากส่วนที่อ่านแล้วตรวจอีกครั้ง`:`ถูก ${ok}/3 ข้อ · แนวตอบจากหนังสือ: ดวงอาทิตย์ → โลก = แผ่รังสี (ผ่านสุญญากาศ) · กองไฟ → คน (ภาพ 5.40) = แผ่รังสี (ผ่านอากาศได้) · ย่างอาหาร = พาความร้อน + แผ่รังสี (หน้า 77)`;
 });
 
 /* รายการองค์ประกอบของแบบจำลอง: k = ควรมีตามหนังสือหรือไม่ */
@@ -503,32 +635,33 @@ $('m2Txt').value=(S.m2&&S.m2.txt)||'';
 function m2Check(){
   if(!S.m1){$('m2Fb').className='fb err';$('m2Fb').textContent='กรุณาบันทึกแบบจำลองแรกในส่วนที่ 1 ก่อน';return;}
   const sel=getSel('b');let wrong=0;
-  EL.forEach((e,i)=>{const on=sel.includes(i),good=on===!!e.k;if(!good)wrong++;const L=$('bL'+i);L.className='opt '+(good?'good':'bad');});
+  EL.forEach((e,i)=>{const on=sel.includes(i),good=on===!!e.k;if(!good)wrong++;const L=$('bL'+i);L.className='opt '+(TM()?(good?'good':'bad'):'');});
   S.m2={sel,txt:$('m2Txt').value};S.m2Done=true;save();window.LabScore&&window.LabScore.set('แบบจำลองที่ปรับปรุง',EL.length-wrong,EL.length);
   const f=S.m1.sel;const added=sel.filter(i=>!f.includes(i)),removed=f.filter(i=>!sel.includes(i));
   $('m2Fb').className='fb'+(wrong?' err':'');
-  $('m2Fb').textContent=wrong?`ยังมี ${wrong} ข้อที่ไม่ตรงกับหนังสือ (กรอบสีแดง) ลองแก้แล้วตรวจอีกครั้ง`:'แบบจำลองที่ปรับปรุงตรงกับข้อมูลในหนังสือทุกข้อ';
+  $('m2Fb').textContent=wrong?`ยังมี ${wrong} ข้อที่ไม่ตรงกับหนังสือ${TM()?' (กรอบสีแดง)':''} ลองแก้แล้วตรวจอีกครั้ง`:'แบบจำลองที่ปรับปรุงตรงกับข้อมูลในหนังสือทุกข้อ';
   const bad=EL.map((e,i)=>({e,i})).filter(o=>(sel.includes(o.i))!==!!o.e.k).map(o=>o.e.w);
   $('m2Cmp').style.display='block';
-  $('m2Cmp').innerHTML=`<strong>เทียบกับแบบจำลองแรก:</strong> เพิ่ม ${added.length} ข้อ${added.length?' ('+added.map(i=>EL[i].t).join('; ')+')':''} · เอาออก ${removed.length} ข้อ${removed.length?' ('+removed.map(i=>EL[i].t).join('; ')+')':''}`+(bad.length?`<br><strong>ข้อที่ยังไม่ตรง:</strong> ${bad.join(' · ')}`:'');
+  $('m2Cmp').innerHTML=`<strong>เทียบกับแบบจำลองแรก:</strong> เพิ่ม ${added.length} ข้อ${added.length?' ('+added.map(i=>EL[i].t).join('; ')+')':''} · เอาออก ${removed.length} ข้อ${removed.length?' ('+removed.map(i=>EL[i].t).join('; ')+')':''}`+(bad.length&&TM()?`<br><strong>ข้อที่ยังไม่ตรง:</strong> ${bad.join(' · ')}`:'');
 }
 $('m2Btn').addEventListener('click',m2Check);
 
 /* คำถาม */
 const sel1=n=>document.querySelector(`input[name="${n}"]:checked`)?.value||'';
+const showQ5=gate('q5Ans');
 $('qBtn').addEventListener('click',()=>{
   const a1=sel1('q1'),a3=sel1('q3');const a4=[...document.querySelectorAll('input[name="q4"]:checked')].map(e=>e.value).sort().join('');
   if(!a1||!a3||!a4||!$('q2').value.trim()||!$('q5').value.trim()){$('qFb').textContent='กรุณาตอบให้ครบทั้ง 5 ข้อ';$('qFb').className='fb err';return;}
   const ok=[a1==='b',a3==='a',a4==='abc'].filter(Boolean).length;
-  S.q={a1,a3,a4,q2:$('q2').value,q5:$('q5').value};S.qDone=true;save();window.LabScore&&window.LabScore.set('คำถามท้ายกิจกรรม',ok,3);$('q5Ans').style.display='block';
+  S.q={a1,a3,a4,q2:$('q2').value,q5:$('q5').value};S.qDone=true;save();window.LabScore&&window.LabScore.set('คำถามท้ายกิจกรรม',ok,3);showQ5();
   $('qFb').className='fb'+(ok===3?'':' err');
-  $('qFb').textContent=(ok===3?'ข้อ 1, 3, 4 ถูกทั้งหมด':`ข้อ 1, 3, 4 ถูก ${ok}/3`)+' · ข้อ 2 และ 5 เขียนด้วยคำของตนเอง เทียบกับแนวคำตอบด้านล่าง';
+  $('qFb').textContent=(ok===3?'ข้อ 1, 3, 4 ถูกทั้งหมด':`ข้อ 1, 3, 4 ถูก ${ok}/3`)+(TM()?' · ข้อ 2 และ 5 เขียนด้วยคำของตนเอง เทียบกับแนวคำตอบด้านล่าง':(ok===3?'':wlt([a1==='b'?0:1,a3==='a'?0:3,a4==='abc'?0:4].filter(Boolean)))+' · ข้อ 2 และ 5 ให้ครูเป็นผู้ตรวจ');
 });
 $('zBtn').addEventListener('click',()=>{
   const a=['z1','z2','z3','z4'].map(sel1);if(a.some(v=>!v)){$('zFb').textContent='กรุณาตอบให้ครบทุกข้อ';$('zFb').className='fb err';return;}
   const key=['b','c','b','a'];const sc=a.filter((v,i)=>v===key[i]).length;S.z=a;S.zDone=true;save();window.LabScore&&window.LabScore.set('แบบทดสอบ',sc,4);
   $('zFb').className='fb'+(sc===4?'':' err');
-  $('zFb').textContent=`ได้ ${sc}/4 · เฉลย: 1) 3 วิธี (นำ พา แผ่รังสี) 2) การแผ่รังสีความร้อน 3) จากสูงกว่าไปต่ำกว่า 4) พาความร้อนและแผ่รังสีพร้อมกัน`;
+  $('zFb').textContent=`ได้ ${sc}/4`+(TM()?' · เฉลย: 1) 3 วิธี (นำ พา แผ่รังสี) 2) การแผ่รังสีความร้อน 3) จากสูงกว่าไปต่ำกว่า 4) พาความร้อนและแผ่รังสีพร้อมกัน':wlt(wl(a,key)));
 });
 function progress(){
   const d=[!!S.discDone&&!!S.m1,(S.combos||[]).length>=3,!!S.m2Done,!!S.qDone,!!S.zDone];
