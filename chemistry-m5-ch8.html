@@ -265,7 +265,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -285,6 +284,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -540,8 +540,10 @@ const SP83={A:{ys:A83,nu:2,dir:-1,color:'#1d6fb8'},B:{ys:B83,nu:4,dir:1,color:'#
 const B84=[{id:1,form:'powder',hcl:0.2,warm:false,t:48},{id:2,form:'powder',hcl:0.5,warm:false,t:36},{id:3,form:'tablet',hcl:0.2,warm:false,t:null},{id:4,form:'powder',hcl:0.2,warm:true,t:25}];
 /* ค่าพลังงานจากแบบฝึกหัด 8.2 ข้อ 2 (kJ): A+B = 52, สถานะแทรนซิชัน = 120, C+D = 20 */
 const EN={R:52,TS:120,P:20};
+const EN85=()=>TM()?EN:{R:44,TS:108,P:16}; /* นักเรียนเห็นค่าสมมติที่ไม่ตรงเฉลยแบบฝึกหัด 8.2 ข้อ 2 */
 
 /* ======================= สถานะ ======================= */
+const TM=()=>!!(window.TeacherMode&&TeacherMode.on());
 const KEY='chemistry-m5-ch8-v1';
 let st={done:{}};try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');if(s&&s.done)st=s;}catch(_){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(st));}catch(_){}}
@@ -686,7 +688,7 @@ function act82(){
    <div class="btns" id="sh82" role="group" aria-label="เลือกสารที่แสดงในกราฟ">${['NO2','NO','O2'].map(k=>`<button class="chip" type="button" data-k="${k}" aria-pressed="true">${NAME82[k]}</button>`).join('')}</div></div>
   <div class="lab"><h3>ตัวช่วยคำนวณ: จากอัตราการเกิดปฏิกิริยา (r) เป็นอัตราการเปลี่ยนแปลงของแต่ละสาร</h3>
    <div class="rowflex"><label>สมการเคมี<select id="pre82"><option value="0">CH₄ + 2O₂ → CO₂ + 2H₂O (ข้อตรวจสอบความเข้าใจ)</option><option value="1">N₂ + 3H₂ → 2NH₃</option><option value="2">กำหนดเอง</option></select></label></div>
-   <div class="rowflex">${['A','B','C','D'].map((n,i)=>`<label><span id="nm82_${i}">${n}</span> สัมประสิทธิ์<input type="number" id="nu82_${i}" min="0" step="1" value="1"></label>`).join('')}<label>r (M s<sup>−1</sup>)<input type="number" id="r82" step="any" value="0.936"></label></div>
+   <div class="rowflex">${['A','B','C','D'].map((n,i)=>`<label><span id="nm82_${i}">${n}</span> สัมประสิทธิ์<input type="number" id="nu82_${i}" min="0" step="1" value="1"></label>`).join('')}<label>r (M s<sup>−1</sup>)<input type="number" id="r82" step="any" value="${TM()?0.936:0.5}"></label></div>
    <div class="tip" id="out82" aria-live="polite"></div></div>
   <div class="box"><h3>คำถามท้ายกิจกรรม (ของผู้จัดทำหน้า ไม่ใช่คำถามต้นฉบับ)</h3>${written('w82_1','1. ในช่วงเวลาเดียวกัน อัตราการเปลี่ยนแปลงของ NO₂, NO และ O₂ เปรียบเทียบกันอย่างไร เพราะเหตุใด')}${written('w82_2','2. อัตราการเปลี่ยนแปลงของสารตั้งต้นเป็นค่าลบ แต่เหตุใดเมื่อเขียนสมการอัตราการเกิดปฏิกิริยาจึงใส่เครื่องหมายลบนำหน้า')}</div>
   <div class="box"><h3>สรุป (ตามหนังสือ)</h3>ในช่วงเวลาเดียวกัน อัตราการเปลี่ยนแปลงปริมาณของ NO<sub>2</sub> ใกล้เคียงกับ NO และมากกว่าของ O<sub>2</sub> ประมาณ 2 เท่า เมื่อหารด้วยสัมประสิทธิ์ในสมการที่ดุลแล้ว จะได้ค่าเท่ากัน คืออัตราการเกิดปฏิกิริยา <div class="eq" style="margin-top:6px">r = −(1/a)·Δ[A]/Δt = −(1/b)·Δ[B]/Δt = (1/c)·Δ[C]/Δt = (1/d)·Δ[D]/Δt</div></div>
@@ -706,7 +708,7 @@ function wire82(){
   $('#iv82').onchange=draw;
   $$('#sp82 .chip').forEach(b=>b.onclick=()=>{sel=b.dataset.k;$$('#sp82 .chip').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));draw();});
   $$('#sh82 .chip').forEach(b=>b.onclick=()=>{const k=b.dataset.k;shown[k]=!shown[k];b.setAttribute('aria-pressed',String(shown[k]));draw();});
-  const PRE=[{n:['CH₄','O₂','CO₂','H₂O'],nu:[1,2,1,2],r:0.936},{n:['N₂','H₂','NH₃','—'],nu:[1,3,2,0],r:0.1},{n:['A','B','C','D'],nu:[1,1,1,1],r:0.01}];
+  const PRE=[{n:['CH₄','O₂','CO₂','H₂O'],nu:[1,2,1,2],r:TM()?0.936:0.5},{n:['N₂','H₂','NH₃','—'],nu:[1,3,2,0],r:0.1},{n:['A','B','C','D'],nu:[1,1,1,1],r:0.01}];
   function out(){
     const p=+$('#pre82').value,nm=PRE[p].n,r=parseFloat($('#r82').value);let h='';
     nm.forEach((n,i)=>{$('#nm82_'+i).textContent=n;const nu=parseFloat($('#nu82_'+i).value);if(nu>0&&Number.isFinite(r)){const re=i<2;h+=`<div>${re?'−':''}Δ[${n}]/Δt = ${nu} × r = ${nu} × ${r} = <b>${+(nu*r).toPrecision(3)} M s<sup>−1</sup></b> ${re?'(สารตั้งต้น: ความเข้มข้นลดลง)':'(ผลิตภัณฑ์: ความเข้มข้นเพิ่มขึ้น)'}</div>`;}});
@@ -736,16 +738,16 @@ function act83(){
    <div class="btns" id="ss83" role="group" aria-label="เลือกสารสำหรับเส้นสัมผัส">${['A','B','C'].map((k,i)=>`<button class="chip" type="button" data-k="${k}" aria-pressed="${k==='B'}">ใช้สาร ${k}</button>`).join('')}</div>
    <div class="rowflex"><label>เวลา t = <b id="tt83v">340</b> s<input type="range" id="tt83" min="20" max="580" step="1" value="340"></label><label>ครึ่งความกว้างช่วง h = <b id="hh83v">65</b> s<input type="range" id="hh83" min="5" max="100" step="1" value="65"></label></div>
    <div class="tip" id="ins83" aria-live="polite"></div></div>
-  <div class="box"><h3>ตัวอย่างในหนังสือ (คู่มือครู หน้า 86–87)</h3><ul><li>อัตราเฉลี่ย 0–600 s จากสาร A: r = −(1/2)(0.0072 − 0.0200)/(600 − 0) = <b>1.07 × 10<sup>−5</sup> M s<sup>−1</sup></b></li><li>อัตรา ณ 340 s จากเส้นสัมผัสของสาร B ที่ผ่านจุด (270 s, 0.0150 M) และ (400 s, 0.0200 M): r = (1/4)(0.0200 − 0.0150)/(400 − 270) = <b>9.62 × 10<sup>−6</sup> M s<sup>−1</sup></b> (หนังสือระบุว่านักเรียนอาจตอบต่างได้ ขึ้นกับการลากเส้นสัมผัส)</li></ul></div>
+  <div class="box tm-only"><h3>ตัวอย่างในหนังสือ (คู่มือครู หน้า 86–87)</h3><ul><li>อัตราเฉลี่ย 0–600 s จากสาร A: r = −(1/2)(0.0072 − 0.0200)/(600 − 0) = <b>1.07 × 10<sup>−5</sup> M s<sup>−1</sup></b></li><li>อัตรา ณ 340 s จากเส้นสัมผัสของสาร B ที่ผ่านจุด (270 s, 0.0150 M) และ (400 s, 0.0200 M): r = (1/4)(0.0200 − 0.0150)/(400 − 270) = <b>9.62 × 10<sup>−6</sup> M s<sup>−1</sup></b> (หนังสือระบุว่านักเรียนอาจตอบต่างได้ ขึ้นกับการลากเส้นสัมผัส)</li></ul></div>
   <div class="box"><h3>คำถามท้ายกิจกรรม (ของผู้จัดทำหน้า ไม่ใช่คำถามต้นฉบับ)</h3>${written('w83_1','1. ถ้าวัดความเข้มข้นของสาร C ได้เพียงสารเดียว จะหาความเข้มข้นของ A และ B ที่เวลาต่าง ๆ ได้อย่างไร')}${written('w83_2','2. อัตราการเกิดปฏิกิริยา ณ 340 s ที่คำนวณจากสาร A, B และ C ควรเท่ากันหรือไม่ เพราะเหตุใด')}</div>
   <div class="box"><h3>สรุป (ตามหนังสือ)</h3>เมื่อทราบการเปลี่ยนแปลงปริมาณของสารใดสารหนึ่ง ก็เขียนกราฟการเปลี่ยนแปลงของสารที่ไม่ได้วัดได้ โดยใช้ความสัมพันธ์ของเลขสัมประสิทธิ์ในสมการเคมี</div>
   ${quizHTML('8.3')}`;
 }
 function wire83(){
   const shown={A:true,B:true,C:true};let selT='B',calc=false;const DS={};['A','B','C'].forEach(k=>DS[k]=pchipSlopes(T83,SP83[k].ys));
-  const a=$('#a83'),b=$('#b83');a.innerHTML=b.innerHTML=T83.map((t,i)=>`<option value="${i}">${t} s</option>`).join('');a.value='0';b.value='6';
+  const a=$('#a83'),b=$('#b83');a.innerHTML=b.innerHTML=T83.map((t,i)=>`<option value="${i}">${t} s</option>`).join('');a.value='0';b.value=TM()?'6':'3';
   function draw(){
-    $('#tb83').innerHTML=T83.map((t,i)=>`<tr><td>${t}</td><td>${C83[i].toFixed(4)}</td><td>${calc?(0.0200-2*C83[i]).toFixed(4):'?'}</td><td>${A83[i].toFixed(4)}</td><td>${calc?(4*C83[i]).toFixed(4):'?'}</td><td>${B83[i]}</td></tr>`).join('');
+    $('#tb83').innerHTML=T83.map((t,i)=>`<tr><td>${t}</td><td>${C83[i].toFixed(4)}</td><td>${calc?(0.0200-2*C83[i]).toFixed(4):'?'}</td><td>${(calc||TM())?A83[i].toFixed(4):'?'}</td><td>${calc?(4*C83[i]).toFixed(4):'?'}</td><td>${(calc||TM())?B83[i]:'?'}</td></tr>`).join('');
     const series=['A','B','C'].filter(k=>shown[k]).map(k=>{const c=curvePts(T83,SP83[k].ys,0,600);return[{xs:c.xs,ys:c.ys,color:SP83[k].color,line:true,dash:true},{xs:T83,ys:SP83[k].ys,color:SP83[k].color,dots:true}];}).flat();
     const segs=[],i1=+a.value,i2=+b.value;
     let lo=Math.min(i1,i2),hi=Math.max(i1,i2);
@@ -829,8 +831,8 @@ function energySVG(o){ /* o:{R,TS,P,cat(ลด Ea เท่าไร kJ),max,lab
   s+=`<path d="${path(o.TS)}" fill="none" stroke="#1d6fb8" stroke-width="3"/>`;
   if(o.cat>0)s+=`<path d="${path(tsC)}" fill="none" stroke="#2e7d4f" stroke-width="3" stroke-dasharray="7 5"/>`;
   const ea=tsC-o.R;
-  s+=`<line x1="150" y1="${Y(o.R)}" x2="150" y2="${Y(tsC)}" stroke="#b63f43" stroke-width="2"/><text x="146" y="${(Y(o.R)+Y(tsC))/2+4}" text-anchor="end" font-size="17.5" fill="#b63f43" stroke="#fff" stroke-width="4" style="paint-order:stroke">Eₐ = ${+ea.toFixed(1)}</text>`;
-  s+=`<line x1="340" y1="${Y(o.R)}" x2="340" y2="${Y(o.P)}" stroke="#7a3fb0" stroke-width="2"/><text x="344" y="${(Y(o.R)+Y(o.P))/2+4}" font-size="17.5" fill="#7a3fb0" stroke="#fff" stroke-width="4" style="paint-order:stroke">ΔH = ${o.P-o.R}</text>`;
+  if(!o.hide)s+=`<line x1="150" y1="${Y(o.R)}" x2="150" y2="${Y(tsC)}" stroke="#b63f43" stroke-width="2"/><text x="146" y="${(Y(o.R)+Y(tsC))/2+4}" text-anchor="end" font-size="17.5" fill="#b63f43" stroke="#fff" stroke-width="4" style="paint-order:stroke">Eₐ = ${+ea.toFixed(1)}</text>`;
+  if(!o.hide)s+=`<line x1="340" y1="${Y(o.R)}" x2="340" y2="${Y(o.P)}" stroke="#7a3fb0" stroke-width="2"/><text x="344" y="${(Y(o.R)+Y(o.P))/2+4}" font-size="17.5" fill="#7a3fb0" stroke="#fff" stroke-width="4" style="paint-order:stroke">ΔH = ${o.P-o.R}</text>`;
   s+=`<text x="${L+6}" y="${Y(o.R)+20}" font-size="17.5" fill="#172033" stroke="#fff" stroke-width="4" style="paint-order:stroke">A + B</text><text x="350" y="${Y(o.P)+16}" font-size="17.5" fill="#172033" stroke="#fff" stroke-width="4" style="paint-order:stroke">C + D</text><text x="215" y="${Y(o.TS)-8}" text-anchor="middle" font-size="17.5" fill="#172033" stroke="#fff" stroke-width="4" style="paint-order:stroke">สถานะแทรนซิชัน</text>`;
   return svgEl(W,H,s,o.label||'แผนภาพพลังงานของปฏิกิริยา');
 }
@@ -903,7 +905,7 @@ function act85(){
    <div class="rowflex"><label>เวลาในแบบจำลอง: <b id="tm85v">0</b> หน่วย<input type="range" id="tm85" min="0" max="100" step="1" value="0" disabled aria-label="เวลาในแบบจำลอง"></label></div>
    <div class="fig"><svg viewBox="24 0 336 215" id="bk85" role="img" aria-label="บีกเกอร์ 2 ใบ ใส่ H₂O₂ ใบแรกเติม KI ใบที่สองเติมน้ำกลั่น"></svg></div>
    <div class="tip" id="obs85" aria-live="polite"></div></div>
-  <div class="lab"><h3>ตอนที่ 2: แผนภาพพลังงานเมื่อเติมตัวเร่งปฏิกิริยา</h3><p class="small" style="margin:0 0 6px">ระดับพลังงานเริ่มต้น 52 สถานะแทรนซิชัน 120 และผลิตภัณฑ์ 20 kJ เป็นตัวเลขจากแบบฝึกหัด 8.2 ข้อ 2 (ปฏิกิริยา A + B → C + D) ส่วนขนาดที่ตัวเร่งลด Eₐ ปรับได้เองเพื่อดูแนวโน้ม หนังสือไม่ได้ระบุค่านี้</p>
+  <div class="lab"><h3>ตอนที่ 2: แผนภาพพลังงานเมื่อเติมตัวเร่งปฏิกิริยา</h3><p class="small" style="margin:0 0 6px"><span class="tm-only">ระดับพลังงานเริ่มต้น 52 สถานะแทรนซิชัน 120 และผลิตภัณฑ์ 20 kJ เป็นตัวเลขจากแบบฝึกหัด 8.2 ข้อ 2 (ปฏิกิริยา A + B → C + D) </span><span class="tm-hide">ระดับพลังงานในแผนภาพเป็นค่าสมมติของแบบจำลอง (ปฏิกิริยา A + B → C + D) </span>ส่วนขนาดที่ตัวเร่งลด Eₐ ปรับได้เองเพื่อดูแนวโน้ม หนังสือไม่ได้ระบุค่านี้</p>
    <div class="rowflex"><label>ตัวเร่งลดพลังงานก่อกัมมันต์ลง: <b id="cat85v">0</b> kJ<input type="range" id="cat85" min="0" max="40" step="1" value="0"></label></div>
    <div class="fig"><div id="en85"></div></div><div class="tip" id="enr85" aria-live="polite"></div></div>
   ${collisionSimHTML('c5',true)}
@@ -932,10 +934,10 @@ function wire85(){
   $('#rs85').onclick=()=>{stop();a1=a2=false;$('#tm85').value=0;draw();};
   $('#play85').onclick=()=>{if(timer){stop();return;}if(RM()){$('#tm85').value=100;draw();return;}if(+$('#tm85').value>=100)$('#tm85').value=0;last=0;$('#play85').textContent='⏸ หยุด';timer=requestAnimationFrame(tick);};
   $('#tm85').addEventListener('input',()=>{stop();draw();});
-  function en(){const c=+$('#cat85').value;$('#cat85v').textContent=c;
-    $('#en85').innerHTML=energySVG({R:EN.R,TS:EN.TS,P:EN.P,cat:c,max:140,label:'แผนภาพพลังงานของปฏิกิริยา A + B → C + D เส้นประเขียวแสดงกรณีเติมตัวเร่ง'});
-    const ea=EN.TS-EN.R-c,er=EN.TS-EN.P-c;
-    $('#enr85').innerHTML=`พลังงานก่อกัมมันต์ไปข้างหน้า = ${EN.TS-c} − ${EN.R} = <b>${ea} kJ</b> · ย้อนกลับ = ${EN.TS-c} − ${EN.P} = <b>${er} kJ</b> · พลังงานของปฏิกิริยา ΔH = ${EN.P} − ${EN.R} = <b>${EN.P-EN.R} kJ</b> (คายพลังงาน ไม่เปลี่ยนเมื่อมีตัวเร่ง)`;}
+  function en(){const c=+$('#cat85').value,E5=EN85();$('#cat85v').textContent=c;
+    $('#en85').innerHTML=energySVG({R:E5.R,TS:E5.TS,P:E5.P,cat:c,max:140,label:'แผนภาพพลังงานของปฏิกิริยา A + B → C + D เส้นประเขียวแสดงกรณีเติมตัวเร่ง'});
+    const ea=E5.TS-E5.R-c,er=E5.TS-E5.P-c;
+    $('#enr85').innerHTML=`พลังงานก่อกัมมันต์ไปข้างหน้า = ${E5.TS-c} − ${E5.R} = <b>${ea} kJ</b> · ย้อนกลับ = ${E5.TS-c} − ${E5.P} = <b>${er} kJ</b> · พลังงานของปฏิกิริยา ΔH = ${E5.P} − ${E5.R} = <b>${E5.P-E5.R} kJ</b> (คายพลังงาน ไม่เปลี่ยนเมื่อมีตัวเร่ง)`;}
   $('#cat85').addEventListener('input',en);
   CLEAN.push(stop);wireQuiz('8.5');draw();en();collisionSimWire('c5',true);
 }
@@ -981,7 +983,7 @@ const EX=[
  {g:'8.2',h:'แบบฝึกหัด 8.2',t:'ข้อความต่อไปนี้ถูกหรือผิด',p:[
   {t:'mcq',l:'1.1 ปฏิกิริยาระหว่างของแข็งกับของเหลวอธิบายด้วยทฤษฎีการชนไม่ได้',o:YN,a:1},{t:'mcq',l:'1.2 ปฏิกิริยาเกิดได้ถ้าอนุภาคชนกันในทิศทางเหมาะสมและมีพลังงานอย่างน้อยเท่ากับพลังงานก่อกัมมันต์',o:YN,a:0},{t:'mcq',l:'1.3 อนุภาคแต่ละตัวที่ชนแล้วเกิดปฏิกิริยา ไม่จำเป็นต้องมีพลังงานเท่ากับพลังงานก่อกัมมันต์ (พิจารณาพลังงานของคู่ที่ชนกัน)',o:YN,a:0}],
   s:'1.1 ผิด: ทฤษฎีการชนใช้ได้ทั้งสถานะ ปฏิกิริยาที่ผิวของแข็งก็เกิดจากการชนของอนุภาค · 1.2 ถูก · 1.3 ถูก: พลังงานรวมของคู่ที่ชนต้องพอ แต่ละอนุภาคไม่จำเป็นต้องมีเท่ากับพลังงานก่อกัมมันต์ตามที่เฉลยระบุ'},
- {g:'8.2',t:'แผนภาพพลังงานของปฏิกิริยา A + B → C + D: พลังงานของ A + B = 52 kJ, สถานะแทรนซิชัน = 120 kJ, C + D = 20 kJ <div class="fig" style="max-width:420px;margin:6px 0">'+energySVG({R:52,TS:120,P:20,cat:0,max:140,label:'แผนภาพพลังงาน A + B → C + D (วาดใหม่ตามค่าในหนังสือ)'})+'</div>',p:[
+ {g:'8.2',t:'แผนภาพพลังงานของปฏิกิริยา A + B → C + D: พลังงานของ A + B = 52 kJ, สถานะแทรนซิชัน = 120 kJ, C + D = 20 kJ <div class="fig" style="max-width:420px;margin:6px 0">'+energySVG({R:52,TS:120,P:20,cat:0,hide:!TM(),max:140,label:'แผนภาพพลังงาน A + B → C + D (วาดใหม่ตามค่าในหนังสือ)'})+'</div>',p:[
   {t:'num',l:'2.1 พลังงานก่อกัมมันต์ของ A + B → C + D',a:E8.ea1,u:'kJ'},{t:'num',l:'2.2 พลังงานก่อกัมมันต์ของ C + D → A + B',a:E8.ea2,u:'kJ'},
   {t:'mcq',l:'2.3 ปฏิกิริยา A + B → C + D เป็นปฏิกิริยา',o:['คายพลังงาน','ดูดพลังงาน'],a:0},{t:'num',l:'2.3 ขนาดของพลังงานของปฏิกิริยา',a:E8.dH,u:'kJ'}],
   s:'2.1 120 − 52 = 68 kJ · 2.2 120 − 20 = 100 kJ · 2.3 ผลิตภัณฑ์พลังงานต่ำกว่าสารตั้งต้น 52 − 20 = 32 kJ จึงคายพลังงาน (ภาพวาดใหม่ตามค่าในหนังสือ)'},
@@ -1115,7 +1117,7 @@ const READ={
 {h:'อัตราการเกิดปฏิกิริยาเคมี',pg:'อ้างอิงคู่มือครู เคมี ม.5 เล่ม 3 หน้า 79–83',html:`
 <p>ในปฏิกิริยาหนึ่ง สารแต่ละชนิดเปลี่ยนปริมาณไม่เท่ากัน เพราะเปลี่ยนตามเลขสัมประสิทธิ์ในสมการที่ดุลแล้ว เช่น 2NO<sub>2</sub> → 2NO + O<sub>2</sub> NO<sub>2</sub> หายไปเร็วเป็นสองเท่าของที่ O<sub>2</sub> เกิดขึ้น เพื่อให้ได้ตัวเลขเดียวที่แทน "ความเร็วของปฏิกิริยา" จึงหารอัตราการเปลี่ยนแปลงของสารแต่ละชนิดด้วยสัมประสิทธิ์ของสารนั้น</p>
 <div class="box"><h3>อัตราการเกิดปฏิกิริยาเคมี (r)</h3><div class="eq">aA + bB → cC + dD<br>r = −(1/a)·Δ[A]/Δt = −(1/b)·Δ[B]/Δt = (1/c)·Δ[C]/Δt = (1/d)·Δ[D]/Δt</div></div>
-<div class="box"><b>ตัวอย่าง</b> การเผาไหม้มีเทน CH<sub>4</sub> + 2O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O มี r = 0.936 M s<sup>−1</sup> จึงได้ CH<sub>4</sub> และ CO<sub>2</sub> เปลี่ยนด้วยอัตรา 0.936 M s<sup>−1</sup> ส่วน O<sub>2</sub> และ H<sub>2</sub>O เปลี่ยน 2 × 0.936 = 1.87 M s<sup>−1</sup></div>
+<div class="box"><b>ตัวอย่าง</b> การเผาไหม้มีเทน CH<sub>4</sub> + 2O<sub>2</sub> → CO<sub>2</sub> + 2H<sub>2</sub>O มี r = 0.936 M s<sup>−1</sup> จึงได้ CH<sub>4</sub> และ CO<sub>2</sub> เปลี่ยนด้วยอัตรา 0.936 M s<sup>−1</sup> ส่วน O<sub>2</sub> และ H<sub>2</sub>O เปลี่ยน <span class="tm-only">2 × 0.936 = 1.87 M s<sup>−1</sup></span><span class="tm-hide">เป็น 2 เท่าของ r (ลองคำนวณเอง)</span></div>
 <p>ย้อนกลับได้ด้วย ถ้าทราบว่าอัตราการเปลี่ยนแปลงของแต่ละสารเป็นกี่เท่าของ r ก็เขียนสมการเคมีได้ เช่น ถ้า r เป็น ½ เท่าของ P และ ¼ เท่าของ Q และ ⅓ เท่าของ W สมการคือ 2P + 4Q → 3W</p>`,
  q:['ปฏิกิริยา 2A + B → C มี r = 0.20 M s⁻¹ สาร A ลดลงด้วยอัตราเท่าใด','0.40 M s⁻¹ เพราะ −Δ[A]/Δt = 2 × r']}
 ]},

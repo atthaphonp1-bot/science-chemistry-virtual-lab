@@ -265,7 +265,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -285,6 +284,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -814,7 +814,7 @@ function wire141(){
   renderSc();
   wireDraft($('#rub141'),'14.1:rubric');
   const f=()=>{const u=+$('#spfU').value,p=+$('#spfP').value;try{const v=spfOf(p,u),b=blockPct(v);$('#spfV').textContent=v.toFixed(1);$('#spfB').textContent=b.toFixed(1)+' %';$('#spfN').textContent=v<15?'SPF ต่ำกว่า 15: คู่มือระบุว่าต้องมีคำเตือนว่าป้องกันแดดเผาได้แต่ไม่ป้องกันมะเร็งผิวหนัง (หน้า 17)':'';}catch(_){$('#spfV').textContent='–';$('#spfB').textContent='–';$('#spfN').textContent='กรอกจำนวนที่มากกว่า 0 ทั้งสองช่อง (SPF ต้องไม่ต่ำกว่า 1)';}};
-  $('#spfU').oninput=f;$('#spfP').oninput=f;f();
+  if(!isT())$('#spfU').value=25;$('#spfU').oninput=f;$('#spfP').oninput=f;f();
   wireQuiz('14.1');
 }
 

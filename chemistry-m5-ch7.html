@@ -265,7 +265,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -285,6 +284,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -754,7 +754,7 @@ function act74(){return`<h2>กิจกรรม 7.4 การทดลอง�
    <div class="tip" id="obs74" aria-live="polite"></div>
    <div class="grid2"><div class="tw"><table><thead><tr><th>ลูกโป่ง</th><th>m NaHCO₃ (g)</th><th>n NaHCO₃ (mol)</th><th>n HCl (mol)</th><th>สารกำหนดปริมาณ</th><th>n CO₂ (mol)</th><th>V CO₂ (mL)</th></tr></thead><tbody id="tb74"></tbody></table></div>
    <div><div class="fig" id="ch74"></div><p class="cap">V กับ n ของ CO₂ (เส้นตรงผ่านจุดกำเนิด)</p></div></div>
-   <p class="small">คู่มือครูคำนวณ n(NaHCO₃) ของลูกโป่งใบที่ 3 ได้ 0.0120 mol แต่ 1.00/84.01 = 0.0119 mol (ต่างที่ตำแหน่งสุดท้าย) หน้านี้แสดงค่าที่คำนวณได้ 0.0119 mol</p></div>
+   <p class="small tm-only">คู่มือครูคำนวณ n(NaHCO₃) ของลูกโป่งใบที่ 3 ได้ 0.0120 mol แต่ 1.00/84.01 = 0.0119 mol (ต่างที่ตำแหน่งสุดท้าย) หน้านี้แสดงค่าที่คำนวณได้ 0.0119 mol</p></div>
   ${calcHTML('7.4')}
   <div class="box"><h3>คำถามชวนคิด (เขียนคำตอบ)</h3>${written('w74_1','ใช้ผลการทดลองอธิบายความสัมพันธ์ระหว่างปริมาตรและจำนวนโมลของ CO₂ ที่อุณหภูมิและความดันคงที่')}${written('w74_2','ถ้าใช้ NaHCO₃ 3.0 g กับ HCl 50.0 mL ของกิจกรรมนี้ ลูกโป่งจะพองตามสัดส่วนเดิมหรือไม่ เพราะเหตุใด')}</div>
   ${quizHTML('7.4')}`;}
@@ -771,7 +771,7 @@ function wire74(){
       const cx=c/2,T=(y,t)=>`<text x="${cx}" y="${y}" text-anchor="middle" font-size="12.5" fill="#33415c">${t}</text>`;
       s+=T(144,'ใบที่ '+(i+1))+(i<3?T(160,f(m,2)+' g'):T(160,'(ปรับเอง)')+T(176,f(m,2)+' g'));});
     $('#g74').innerHTML=s;
-    $('#tb74').innerHTML=MS().map((m,i)=>{const n=m/M_NAHCO3,nc=co2Moles(m),lim=n<=N_HCL?'NaHCO₃':'HCl';return`<tr><td>${i<3?i+1:'4 (ปรับเอง)'}</td><td>${f(m,2)}</td><td>${f(n,4)}</td><td>${f(N_HCL,3)}</td><td>${lim}</td><td>${f(nc,4)}</td><td>${f(vCO2(nc),0)}</td></tr>`;}).join('');
+    $('#tb74').innerHTML=MS().map((m,i)=>{const n=m/M_NAHCO3,nc=co2Moles(m),lim=n<=N_HCL?'NaHCO₃':'HCl';const hid=i<3&&!(window.TeacherMode&&TeacherMode.on()),Q='<span class="small">คำนวณเอง</span>';return`<tr><td>${i<3?i+1:'4 (ปรับเอง)'}</td><td>${f(m,2)}</td><td>${hid?Q:f(n,4)}</td><td>${f(N_HCL,3)}</td><td>${lim}</td><td>${hid?Q:f(nc,4)}</td><td>${f(vCO2(nc),0)}</td></tr>`;}).join('');
     const nmax=0.03;
     $('#ch74').innerHTML=chart({label:'กราฟปริมาตรกับจำนวนโมลของ CO₂',x:[0,nmax],y:[0,700],xt:[0,0.01,0.02,0.03],yt:[0,200,400,600],xl:'n ของ CO₂ (mol)',yl:'V (mL)',series:[{pts:[[0,0],[nmax,vCO2(nmax)]]}],marks:MS().map((m,i)=>({x:co2Moles(m),y:vCO2(co2Moles(m)),col:i<3?'#1769e0':'#c46a12',r:i<3?4.5:6}))});
     const big=S.m4/M_NAHCO3>N_HCL;
@@ -1071,7 +1071,7 @@ const READ={
 <p>เมื่อเขียนกราฟปริมาตรกับอุณหภูมิ (°C) ที่ความดันและจำนวนโมลคงที่ ได้เส้นตรง (ตัวอย่างในหนังสือ y = 0.39x + 106) ถ้าต่อเส้นไปจนตัดแกนอุณหภูมิ จะได้ที่ประมาณ −273 °C ซึ่งเป็นอุณหภูมิที่ปริมาตรคาดการณ์เป็นศูนย์ เรียกว่า <b>อุณหภูมิศูนย์สัมบูรณ์</b> (0 K)</p>
 <div class="box"><h3>องศาเซลเซียสกับเคลวิน</h3>T(K) = t(°C) + 273 อัตราส่วน V/T ในหน่วย °C ไม่คงที่ แต่ในหน่วยเคลวินคงที่ จึงได้ <b>กฎของชาร์ล: V ∝ T</b> หรือ V₁/T₁ = V₂/T₂ ผลต่างอุณหภูมิในสองหน่วยเท่ากัน แต่ค่าอุณหภูมิต่างกัน 273</div>
 <div class="box"><h3>กฎของเกย์–ลูสแซกและกฎรวมแก๊ส</h3><ul><li>ที่ V และ n คงที่ P/T คงที่ (T เป็นเคลวิน) ดังนั้น <b>P ∝ T</b> เช่น กระป๋องสเปรย์ที่โดนความร้อนความดันสูงมากจนระเบิดได้</li><li>รวมบอยล์ ชาร์ล และเกย์–ลูสแซก เมื่อ n คงที่ ได้ <b>P₁V₁/T₁ = P₂V₂/T₂</b></li></ul></div>
-<p>ตัวอย่างในคู่มือ: ฮีเลียม 10.0 L ที่ 27 °C เมื่อไปที่ 57 °C (P คงที่) มีปริมาตร 11.0 L · หลอดไฟ 0.74 atm ที่ 22 °C เมื่อร้อนถึง 418 K ความดัน ≈ 1.0 atm · ลูกโป่ง 6.0 L, 1.0 atm, 27 °C ที่ 0.50 atm, −23 °C ได้ 10 L</p>`,
+<p>ตัวอย่างในคู่มือ: ฮีเลียม 10.0 L ที่ 27 °C เมื่อไปที่ 57 °C (P คงที่) มี<span class="tm-only">ปริมาตร 11.0 L</span><span class="tm-hide">ปริมาตรเท่าใด (ลองคำนวณเอง)</span> · หลอดไฟ 0.74 atm ที่ 22 °C เมื่อร้อนถึง 418 K ความดัน<span class="tm-only"> ≈ 1.0 atm</span><span class="tm-hide">เท่าใด</span> · ลูกโป่ง 6.0 L, 1.0 atm, 27 °C ที่ 0.50 atm, −23 °C ได้<span class="tm-only"> 10 L</span><span class="tm-hide">ปริมาตรเท่าใด</span></p>`,
  q:['ทำไมอัตราส่วน V/T ในหน่วยองศาเซลเซียสไม่คงที่ แต่ในหน่วยเคลวินคงที่','เพราะเส้นตรงของ V กับ t ไม่ผ่านจุดกำเนิด (V ≠ 0 เมื่อ t = 0 °C) ส่วนเมื่อวัดอุณหภูมิจากศูนย์สัมบูรณ์ (เคลวิน) เส้นตรงผ่านจุดกำเนิด V ∝ T อัตราส่วนจึงคงที่']}
 ]},
 '7.4':{lead:'ถ้าจำนวนโมลของแก๊สไม่คงที่ ปริมาตรจะเปลี่ยนอย่างไร อ่านเรื่องกฎของอาโวกาโดรก่อนทดลองกับลูกโป่ง',secs:[

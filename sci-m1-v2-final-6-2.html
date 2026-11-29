@@ -277,7 +277,6 @@
   }
   function closeDlg() { dlg.classList.remove('open'); btn.focus(); }
   function build() {
-    css();
     btn = document.createElement('button'); btn.type = 'button'; btn.className = 'tm-btn'; btn.addEventListener('click', openDlg);
     dlg = document.createElement('div'); dlg.className = 'tm-dlg'; dlg.setAttribute('role', 'dialog'); dlg.setAttribute('aria-modal', 'true'); dlg.setAttribute('aria-label', 'โหมดครู');
     dlg.innerHTML = '<div class="tm-card"><h2>โหมดครู</h2><p>ใส่รหัสผ่านเพื่อดูเฉลยและแนวคำตอบ (สำหรับครูเท่านั้น)</p>' +
@@ -297,6 +296,7 @@
     dlg.addEventListener('click', function (e) { if (e.target === dlg) closeDlg(); });
     apply();
   }
+  css(); /* ใส่สไตล์ทันที (สคริปต์อยู่ใน head) เพื่อไม่ให้ .tm-only โผล่แวบก่อน DOMContentLoaded */
   if (state.on) document.documentElement.classList.add('tm-on');
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build); else build();
 })();
@@ -468,7 +468,7 @@ a{text-underline-offset:.18em}
 <label for="q1t"><strong>1. นวัตกรรมที่ช่วยลดปัจจัยที่ส่งผลต่อการเปลี่ยนแปลงภูมิอากาศนั้นลดปัจจัยด้านใด และลดปัจจัยได้อย่างไร</strong></label><textarea id="q1t"></textarea>
 <label for="q2t"><strong>2. นวัตกรรมที่ใช้ภายใต้สถานการณ์การเปลี่ยนแปลงภูมิอากาศโลกนั้นออกแบบเพื่อรับมือกับผลกระทบใด และใช้ประโยชน์ได้อย่างไร</strong></label><textarea id="q2t"></textarea>
 <label for="q3t"><strong>3. จากกิจกรรม สรุปแนวทางการปฏิบัติตนภายใต้สถานการณ์การเปลี่ยนแปลงภูมิอากาศโลกได้ว่าอย่างไร</strong></label><textarea id="q3t"></textarea>
-<div class="btns" style="margin-top:10px"><button class="btn" id="qBtn" type="button">บันทึกและดูแนวคำตอบ</button></div><p class="fb" id="qFb" aria-live="polite"></p>
+<div class="btns" style="margin-top:10px"><button class="btn" id="qBtn" type="button">บันทึกคำตอบ</button></div><p class="fb" id="qFb" aria-live="polite"></p>
 <div class="note" id="qAns" style="display:none"><strong>แนวคำตอบ (เขียนโดยผู้สร้างแบบจำลองตามเนื้อหาหนังสือหน้า 182-185 ไม่ใช่เฉลยของหนังสือ):</strong>
 <br>1) ลดปัจจัยด้านการปล่อยก๊าซเรือนกระจก เช่น คาร์บอนไดออกไซด์จากการใช้พลังงานและเชื้อเพลิงฟอสซิล และจากขยะ ลดได้ด้วยการลดการใช้พลังงาน การลดขยะ (หนังสือหน้า 183) ใช้พลังงานหมุนเวียน และดูแลป่าไม้
 <br>2) ออกแบบเพื่อรับมือผลกระทบ เช่น พายุที่รุนแรงขึ้น คลื่นพายุซัดฝั่ง น้ำท่วม ดินถล่ม และโรคระบาดชนิดใหม่ ใช้ประโยชน์โดยเตือนภัยล่วงหน้า ช่วยให้เตรียมตัวและลดความเสียหาย
