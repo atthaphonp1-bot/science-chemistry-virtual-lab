@@ -303,7 +303,7 @@ window.M4EX[6]={
    ]
   },
   {
-   "t": "ข้อ 13 การเตรียมสารส้ม (KAl(SO<sub>4</sub>)<sub>2</sub>·12H<sub>2</sub>O) จากกระป๋องอะลูมิเนียมมีขั้นตอนดังนี้<br>ขั้นที่ 1 2Al(s) + 2KOH(aq) + 6H<sub>2</sub>O(l) → 2KAl(OH)<sub>4</sub>(aq) + 3H<sub>2</sub>(g)<br>ขั้นที่ 2 2KAl(OH)<sub>4</sub>(aq) + H<sub>2</sub>SO<sub>4</sub>(aq) → 2Al(OH)<sub>3</sub>(s) + K<sub>2</sub>SO<sub>4</sub>(aq) + 2H<sub>2</sub>O(l)<br>ขั้นที่ 3 2Al(OH)<sub>3</sub>(s) + 3H<sub>2</sub>SO<sub>4</sub>(aq) → Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>(aq) + 6H<sub>2</sub>O(l)<br>ขั้นที่ 4 Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>(aq) + K<sub>2</sub>SO<sub>4</sub>(aq) + 12H<sub>2</sub>O(l) → 2KAl(SO<sub>4</sub>)<sub>2</sub>·12H<sub>2</sub>O(s)<br>(สมการขั้นที่ 3 ในหนังสือเขียนเป็น 2Al(OH)<sub>3</sub>(s) + 3H<sub>2</sub>SO<sub>4</sub>(aq) → Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>(aq) + 6H<sub>2</sub>O(l))",
+   "t": "ข้อ 13 การเตรียมสารส้ม (KAl(SO<sub>4</sub>)<sub>2</sub>·12H<sub>2</sub>O) จากกระป๋องอะลูมิเนียมมีขั้นตอนดังนี้<br>ขั้นที่ 1 2Al(s) + 2KOH(aq) + 6H<sub>2</sub>O(l) → 2KAl(OH)<sub>4</sub>(aq) + 3H<sub>2</sub>(g)<br>ขั้นที่ 2 2KAl(OH)<sub>4</sub>(aq) + H<sub>2</sub>SO<sub>4</sub>(aq) → 2Al(OH)<sub>3</sub>(s) + K<sub>2</sub>SO<sub>4</sub>(aq) + 2H<sub>2</sub>O(l)<br>ขั้นที่ 3 2Al(OH)<sub>3</sub>(s) + 3H<sub>2</sub>SO<sub>4</sub>(aq) → Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>(aq) + 6H<sub>2</sub>O(l)<br>ขั้นที่ 4 Al<sub>2</sub>(SO<sub>4</sub>)<sub>3</sub>(aq) + K<sub>2</sub>SO<sub>4</sub>(aq) + 12H<sub>2</sub>O(l) → 2KAl(SO<sub>4</sub>)<sub>2</sub>·12H<sub>2</sub>O(s)",
    "p": [
     {
      "t": "text",
