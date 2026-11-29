@@ -439,7 +439,7 @@
   }
   function heroHTML() {
     const h = P.hero || {}, nt = [].concat(h.notice || []).join('<br>'), feat = featureSentence();
-    return `<div class="wrap"><nav class="top"><a class="brand" href="index.html"><span class="mark" aria-hidden="true">⚗</span><span>ห้องทดลองเสมือน</span></a><a href="index.html">← สารบัญหลักสูตร</a></nav>
+    return `<div class="wrap"><nav class="top"><a class="brand" href="index.html"><span class="mark" aria-hidden="true">⚗</span><span>สื่อการสอนและการทดลองเสมือน</span></a><a href="index.html">← สารบัญหลักสูตร</a></nav>
 <header class="hero"><div class="eyebrow">${h.eyebrow || ''}</div><h1>${h.h1 || P.title}</h1>${h.lead ? `<p>${h.lead}</p>` : ''}${feat ? `<p>${feat}</p>` : ''}
 <div class="progress"><span id="progText"></span><span class="track" id="progTrack" role="progressbar" aria-valuemin="0" aria-valuemax="${TABS.filter(t => t.kind === 'activity' && t.track !== false).length}" aria-valuenow="0" aria-label="ความคืบหน้า"><i id="progBar"></i></span></div>
 <div class="notice">${nt}${nt && hasFreeText() ? '<br>' : ''}${hasFreeText() ? HONESTY : ''}</div></header>
