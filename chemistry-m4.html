@@ -801,7 +801,7 @@ function readHTML_M4(i){const r=READ_M4[i];if(!r)return'';
   }
   function html(n,d){
     return `<h3 class="section-title">${esc(d.title)||'แบบฝึกหัดท้ายบท'}</h3><p class="quiz-intro">${d.src?esc(d.src)+' · ':''}ช่องตัวเลขและตัวเลือกตรวจอัตโนมัติ ช่องเขียนส่งให้ครูตรวจ</p>`+
-    d.items.map((q,i)=>`<div class="quiz-item ex-item" id="exi_${n}_${i}"><p class="ex-q"><b>${i+1}.</b> ${q.t}</p>${(q.p||[]).map((p,j)=>fieldHTML(n,i,p,j)).join('')}</div>`).join('')+
+    d.items.map((q,i)=>`<div class="quiz-item ex-item" id="exi_${n}_${i}"><p class="ex-q"><b>${i+1}.</b> ${String(q.t).replace(/^\s*(?:(?:โจทย์ข้อ|ข้อ)\s*\d+(?:\.\d+)*\s*\.?\s*|\d+(?:\.\d+)*\.\s+)/,'')}</p>${(q.p||[]).map((p,j)=>fieldHTML(n,i,p,j)).join('')}</div>`).join('')+
     `<div class="btnrow"><button class="btn primary" type="button" id="exChk">ตรวจคำตอบทั้งหมด</button><button class="btn alt" type="button" id="exClr">ล้างคำตอบ</button></div><div class="result" id="exRes" aria-live="polite" hidden></div>`;
   }
   function parse(raw){const t=String(raw).trim();if(t==='')return NaN;return Number(t);}
