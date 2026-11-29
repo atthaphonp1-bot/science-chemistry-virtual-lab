@@ -254,7 +254,7 @@ def main():
     out = (
         '<!doctype html>\n<html lang="th">\n<head>\n'
         '<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#fff">\n'
-        '<title>%s · การทดลองเสมือน</title>\n'
+        '<title>%s · สื่อการสอนและการทดลองเสมือนออนไลน์</title>\n'
         '<style>\n/* pagekit kit.css */\n%s\n%s</style>\n</head>\n<body>\n'
         '<div id="kit-root"></div>\n'
         '<noscript><p style="padding:16px">หน้านี้ต้องเปิด JavaScript เพื่อแสดงกิจกรรม</p></noscript>\n'
